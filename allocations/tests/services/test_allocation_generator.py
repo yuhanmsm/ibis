@@ -2,9 +2,15 @@ import random
 
 from django.test import SimpleTestCase
 
-from allocations.services.allocation_generator import make_initial_teams, plan_team_sizes
+from allocations.services.allocation_data import TeamData
+from allocations.services.allocation_generator import (
+    evaluate,
+    make_initial_teams,
+    plan_team_sizes,
+)
+from allocations.services.policies import AllocationPolicy, PolicyEvaluation, PolicyViolation
+from allocations.services.team_size_policy import TeamSizePolicy
 from allocations.tests.helpers import make_student
-
 class PlanTeamSizesTestCase(SimpleTestCase):
     """Tests of plan_team_sizes()."""
 
@@ -77,3 +83,63 @@ class MakeInitialTeamsTestCase(SimpleTestCase):
         teams = make_initial_teams(self.students, self.sizes, random.Random(1))
         self.assertEqual([team.name for team in teams],
                          ["Team 1", "Team 2", "Team 3", "Team 4", "Team 5"])
+
+class FixedScorePolicy(AllocationPolicy):
+    """Fake policy for tests: always returns the score and violations it was given."""
+
+    def __init__(self, score, priority=50, hard_condition=False, broken=False):
+        super().__init__("Fixed score policy", priority, hard_condition)
+        self.score = score
+        self.broken = broken
+
+    def evaluate_teams(self, teams):
+        violations = [PolicyViolation("Fake violation")] if self.broken else []
+        return PolicyEvaluation(self.score, violations)
+
+
+class EvaluateTestCase(SimpleTestCase):
+    """Tests of evaluate()."""
+
+    def setUp(self):
+        students = [make_student(email=f"s{i}@example.org") for i in range(6)]
+        self.team_of_6 = [TeamData("Team 1", students)]
+
+    def test_weighted_soft_score(self):
+        """0.9 at priority 80 and 0.6 at priority 20 should give 0.84."""
+        policies = [FixedScorePolicy(0.9, priority=80), FixedScorePolicy(0.6, priority=20)]
+        result = evaluate(self.team_of_6, policies)
+        self.assertAlmostEqual(result.soft_score, 0.84)
+
+    def test_no_soft_policies_gives_perfect_soft_score(self):
+        """With no preferences there is nothing to break, so soft_score is 1.0."""
+        result = evaluate(self.team_of_6, [])
+        self.assertEqual(result.soft_score, 1.0)
+        self.assertEqual(result.hard_violations, 0)
+
+    def test_broken_hard_policy_is_counted(self):
+        """A team of 6 breaks a hard 4-5 team size rule."""
+        policies = [TeamSizePolicy(4, 5, priority=100, hard_condition=True)]
+        result = evaluate(self.team_of_6, policies)
+        self.assertEqual(result.hard_violations, 1)
+
+    def test_satisfied_hard_policy_is_not_counted(self):
+        """A team of 6 satisfies a hard 5-6 team size rule."""
+        policies = [TeamSizePolicy(5, 6, priority=100, hard_condition=True)]
+        result = evaluate(self.team_of_6, policies)
+        self.assertEqual(result.hard_violations, 0)
+
+    def test_hard_policies_do_not_affect_soft_score(self):
+        """A broken hard policy with score 0 must not drag the soft score down."""
+        policies = [
+            FixedScorePolicy(0.0, priority=100, hard_condition=True, broken=True),
+            FixedScorePolicy(0.8, priority=50),
+        ]
+        result = evaluate(self.team_of_6, policies)
+        self.assertEqual(result.hard_violations, 1)
+        self.assertAlmostEqual(result.soft_score, 0.8)
+
+    def test_one_outcome_per_policy_in_order(self):
+        """Every policy appears in outcomes, in the order given."""
+        policies = [FixedScorePolicy(0.5), FixedScorePolicy(0.7)]
+        result = evaluate(self.team_of_6, policies)
+        self.assertEqual([o.policy for o in result.outcomes], policies)

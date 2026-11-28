@@ -79,7 +79,40 @@ class AllocationResult:
     def is_valid(self) -> bool:
         """True only when teams were produced that satisfy every hard condition."""
         return self.status == AllocationStatus.SUCCESS
-# Step 4: evaluate(teams, policies)
+
+@dataclass
+class Evaluation:
+    """How well one set of teams satisfies the policies."""
+    hard_violations: int              # number of HARD policies that were broken
+    soft_score: float                 # weighted average of SOFT policy scores, 0-1
+    outcomes: list[PolicyOutcome]    # every policy with its evaluation, for the report
+    
+def evaluate(teams: list[TeamData], policies: list[AllocationPolicy]) -> Evaluation:
+    """Run every policy on the teams and summarise the result."""
+    hard_violations = 0
+    weighted_total = 0.0
+    total_priority = 0
+    outcomes = []
+
+    for policy in policies:
+        evaluation = policy.evaluate_teams(teams)
+        outcomes.append(PolicyOutcome(policy, evaluation))
+
+        if policy.hard_condition:
+            if not evaluation.satisfied:                          # (a)
+                hard_violations += 1
+        else:
+            weighted_total += evaluation.score * policy.priority  # (b)
+            total_priority += policy.priority
+
+    if total_priority == 0:                                       # (c)
+        soft_score = 1.0
+    else: 
+        soft_score = weighted_total / total_priority
+
+    return Evaluation(hard_violations, soft_score, outcomes)
+    
+
 
 # Step 5: is_better(a, b)
 
