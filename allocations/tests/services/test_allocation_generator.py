@@ -4,7 +4,9 @@ from django.test import SimpleTestCase
 
 from allocations.services.allocation_data import TeamData
 from allocations.services.allocation_generator import (
+    Evaluation,
     evaluate,
+    is_better,
     make_initial_teams,
     plan_team_sizes,
 )
@@ -143,3 +145,29 @@ class EvaluateTestCase(SimpleTestCase):
         policies = [FixedScorePolicy(0.5), FixedScorePolicy(0.7)]
         result = evaluate(self.team_of_6, policies)
         self.assertEqual([o.policy for o in result.outcomes], policies)
+
+class IsBetterTestCase(SimpleTestCase):
+    """Tests of is_better()."""
+
+    def make(self, hard, soft):
+        """Helper: an Evaluation with the given numbers and no outcomes."""
+        return Evaluation(hard_violations=hard, soft_score=soft, outcomes=[])
+
+    def test_fewer_hard_violations_wins_even_with_lower_soft_score(self):
+        self.assertTrue(is_better(self.make(0, 0.1), self.make(1, 0.99)))
+
+    def test_more_hard_violations_loses(self):
+        self.assertFalse(is_better(self.make(1, 0.99), self.make(0, 0.1)))
+
+    def test_equal_hard_higher_soft_wins(self):
+        self.assertTrue(is_better(self.make(0, 0.9), self.make(0, 0.8)))
+
+    def test_equal_hard_lower_soft_loses(self):
+        self.assertFalse(is_better(self.make(0, 0.8), self.make(0, 0.9)))
+
+    def test_equal_nonzero_hard_compares_soft(self):
+        """Both break 2 hard rules: soft score decides."""
+        self.assertTrue(is_better(self.make(2, 0.7), self.make(2, 0.5)))
+
+    def test_exact_tie_is_not_better(self):
+        self.assertFalse(is_better(self.make(0, 0.8), self.make(0, 0.8)))

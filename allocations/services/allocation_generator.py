@@ -114,6 +114,14 @@ def evaluate(teams: list[TeamData], policies: list[AllocationPolicy]) -> Evaluat
     
 
 
-# Step 5: is_better(a, b)
+def is_better(a: Evaluation, b: Evaluation) -> bool:
+    """True if evaluation a is strictly better than evaluation b.
+
+    Fewer broken hard conditions always wins. If those are equal,
+    the higher soft score wins. An exact tie is not 'better'.
+    """
+    if a.hard_violations != b.hard_violations:
+        return a.hard_violations < b.hard_violations
+    return a.soft_score > b.soft_score
 
 # Step 6: generate_allocation(students, policies, time_limit, seed)
