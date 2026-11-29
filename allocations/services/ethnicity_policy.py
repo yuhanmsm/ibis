@@ -39,7 +39,10 @@ class EthnicityDiversityPolicy(AllocationPolicy):
 
     @override
     def evaluate_teams(self, teams: list[TeamData]) -> PolicyEvaluation:
-        return super().evaluate_teams(teams)
+        results = [result for team in teams if (result := self._check_diversity(team)) is not None]
+        if not results: return PolicyEvaluation(1.0)
+        overall_score = sum(score for score, _ in results) / len(results)
+        return PolicyEvaluation(overall_score, [violation for _, violation in results if violation])
 
     @override
     def _evaluate_team(self, team: TeamData) -> PolicyEvaluation:
