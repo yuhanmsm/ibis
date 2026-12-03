@@ -1,0 +1,321 @@
+"""Checking the columns and values of an uploaded cohort file.
+
+These checks work on the text read by csv_reader. They find problems and
+describe them for staff users; they do not decide whether a file with problems
+is rejected, and they do not build student records.
+"""
+
+import re
+from dataclasses import dataclass
+
+from django.core.exceptions import ValidationError
+from django.core.validators import validate_email
+
+from allocations.services.csv_reader import CsvRow, CsvTable
+
+FIRST_NAME = "first_name"
+LAST_NAME = "last_name"
+EMAIL = "email"
+GENDER = "gender"
+ETHNICITY = "ethnicity"
+C_SCORE = "c_score"
+
+REQUIRED_COLUMNS = (FIRST_NAME, LAST_NAME, EMAIL)
+
+GENDER_LABELS: dict[int, tuple[str, ...]] = {
+    0: ("Not provided",),
+    1: ("Woman",),
+    2: ("Man",),
+    3: ("Other/Non-binary",),
+}
+"""The gender codes from the assignment brief, with the labels allowed after them."""
+
+ETHNICITY_LABELS: dict[int, tuple[str, ...]] = {
+    0: ("Not provided",),
+    1: ("Asian, or Asian British",),
+    2: ("Black, Black British, Caribbean, or African",),
+    # The sample data spells "ethnic" as "ethic", so both are accepted.
+    3: ("Mixed, or multiple ethic groups", "Mixed, or multiple ethnic groups"),
+    4: ("White",),
+    5: ("Other ethnic group (e.g. Arab)",),
+}
+"""The ethnicity codes from the assignment brief, with the labels allowed after them."""
+
+C_SCORE_RANGE = range(0, 101)
+
+_CODED_VALUE = re.compile(r"(?P<code>[0-9]+)\s*(?::\s*(?P<label>.*))?", re.DOTALL)
+
+
+@dataclass(frozen=True)
+class ValidationProblem:
+    """A problem found in an uploaded cohort file
+
+    :param message: A description of the problem written for staff users
+    :param line_number: The line of the file with the problem, or None when the
+    problem concerns the file as a whole
+    :param column: The column with the problem, or None when it concerns a
+    whole row or the file as a whole
+    """
+
+    message: str
+    line_number: int | None = None
+    column: str | None = None
+
+    def __str__(self) -> str:
+        location = [] if self.line_number is None else [f"Line {self.line_number}"]
+        if self.column is not None:
+            location.append(self.column)
+        return f"{', '.join(location)}: {self.message}" if location else self.message
+
+
+class InvalidValue(ValueError):
+    """Raised when a value in the file cannot be interpreted.
+
+    The message is written for staff users and does not name the line or column.
+    """
+
+
+@dataclass(frozen=True)
+class ColumnLayout:
+    """Where each column is found in the rows of a cohort file
+
+    :param positions: The position of each column, by its normalised name
+    :param names: The name of each column as written in the file, by its
+    normalised name, for use in messages
+    """
+
+    positions: dict[str, int]
+    names: dict[str, str]
+
+    def has(self, column: str) -> bool:
+        """Whether the file has the column with the given normalised name"""
+        return column in self.positions
+
+    def value(self, row: CsvRow, column: str) -> str:
+        """The value of a column in a row, or "" if the file lacks the column
+
+        :param row: A row with one value per column of the header
+        :param column: The normalised name of the column
+        """
+        return row.cells[self.positions[column]] if self.has(column) else ""
+
+
+def normalise_column_name(name: str) -> str:
+    """Turn a column name into the form used to find columns
+
+    Letter case, surrounding spaces, and the choice of space, hyphen or
+    underscore between words do not matter, so "C-Score" becomes "c_score".
+    """
+    return re.sub(r"[\s_-]+", "_", name.strip().lower())
+
+
+def check_columns(
+    header: tuple[str, ...],
+) -> tuple[ColumnLayout, list[ValidationProblem]]:
+    """Find the columns of a cohort file and check that the required ones exist
+
+    Columns other than the known ones are allowed, as the brief requires.
+
+    :param header: The column names in the first row of the file
+    :returns: Where each column is found, and any problems with the columns
+    """
+    positions: dict[str, int] = {}
+    names: dict[str, str] = {}
+    problems: list[ValidationProblem] = []
+
+    for position, name in enumerate(header):
+        column = normalise_column_name(name)
+        if not column:
+            continue
+        if column in positions:
+            problems.append(
+                ValidationProblem(
+                    f'The columns "{names[column]}" and "{name}" have the same '
+                    "name. Remove or rename one of them."
+                )
+            )
+            continue
+        positions[column] = position
+        names[column] = name
+
+    for column in REQUIRED_COLUMNS:
+        if column not in positions:
+            problems.append(
+                ValidationProblem(
+                    f'The required column "{column}" is missing. Every file needs '
+                    f"the columns {', '.join(REQUIRED_COLUMNS)}."
+                )
+            )
+
+    return ColumnLayout(positions, names), problems
+
+
+def check_rows(table: CsvTable, layout: ColumnLayout) -> list[ValidationProblem]:
+    """Check the values in every row of a cohort file
+
+    Checks that names and emails are present, that emails are valid and
+    unique, and that gender, ethnicity and C-score values can be interpreted.
+    A row with the wrong number of values is reported and not checked further,
+    because its values cannot be matched safely to columns.
+
+    :param table: The contents of the file
+    :param layout: Where each column is found, from check_columns
+    :returns: The problems found, in the order of the rows
+    """
+    problems: list[ValidationProblem] = []
+    first_line_of_email: dict[str, int] = {}
+
+    for row in table.rows:
+        if len(row.cells) != len(table.header):
+            problems.append(
+                ValidationProblem(
+                    f"This row has {len(row.cells)} values, but the file has "
+                    f"{len(table.header)} columns. Check for a missing or extra "
+                    "comma.",
+                    row.line_number,
+                )
+            )
+            continue
+
+        problems.extend(_check_names(row, layout))
+        problems.extend(_check_email(row, layout, first_line_of_email))
+        problems.extend(_check_values(row, layout))
+
+    return problems
+
+
+def parse_gender(text: str) -> int:
+    """Read a gender value such as "2: Man", "2" or "0"
+
+    :returns: The gender code, with 0 meaning not provided, also for a blank value
+    :raises InvalidValue: If the value is not a known code with a matching label
+    """
+    return _parse_coded_value(text, GENDER_LABELS, "gender")
+
+
+def parse_ethnicity(text: str) -> int:
+    """Read an ethnicity value such as "1: Asian, or Asian British", "1" or "0"
+
+    :returns: The ethnicity code, with 0 meaning not provided, also for a blank value
+    :raises InvalidValue: If the value is not a known code with a matching label
+    """
+    return _parse_coded_value(text, ETHNICITY_LABELS, "ethnicity")
+
+
+def parse_c_score(text: str) -> int | None:
+    """Read a C-score, a whole number from 0 to 100
+
+    :returns: The C-score, or None for a blank value
+    :raises InvalidValue: If the value is not a whole number from 0 to 100
+    """
+    if not text:
+        return None
+    if not re.fullmatch(r"[0-9]+", text):
+        raise InvalidValue(
+            f'"{text}" is not a valid C-score. It must be a whole number from 0 to 100.'
+        )
+    score = int(text)
+    if score not in C_SCORE_RANGE:
+        raise InvalidValue(
+            f"{score} is not a valid C-score. It must be a whole number from 0 to 100."
+        )
+    return score
+
+
+def _check_names(row: CsvRow, layout: ColumnLayout) -> list[ValidationProblem]:
+    return [
+        ValidationProblem(
+            "This value is missing.", row.line_number, layout.names[column]
+        )
+        for column in (FIRST_NAME, LAST_NAME)
+        if layout.has(column) and not layout.value(row, column)
+    ]
+
+
+def _check_email(
+    row: CsvRow, layout: ColumnLayout, first_line_of_email: dict[str, int]
+) -> list[ValidationProblem]:
+    if not layout.has(EMAIL):
+        return []
+
+    email = layout.value(row, EMAIL)
+    column = layout.names[EMAIL]
+    if not email:
+        return [ValidationProblem("This value is missing.", row.line_number, column)]
+
+    try:
+        validate_email(email)
+    except ValidationError:
+        return [
+            ValidationProblem(
+                f'"{email}" is not a valid email address.', row.line_number, column
+            )
+        ]
+
+    key = email.casefold()
+    if key in first_line_of_email:
+        return [
+            ValidationProblem(
+                f'"{email}" is also used on line {first_line_of_email[key]}. '
+                "Each student needs a unique email address.",
+                row.line_number,
+                column,
+            )
+        ]
+    first_line_of_email[key] = row.line_number
+    return []
+
+
+def _check_values(row: CsvRow, layout: ColumnLayout) -> list[ValidationProblem]:
+    problems = []
+    for column, parse in (
+        (GENDER, parse_gender),
+        (ETHNICITY, parse_ethnicity),
+        (C_SCORE, parse_c_score),
+    ):
+        if not layout.has(column):
+            continue
+        try:
+            parse(layout.value(row, column))
+        except InvalidValue as error:
+            problems.append(
+                ValidationProblem(str(error), row.line_number, layout.names[column])
+            )
+    return problems
+
+
+def _parse_coded_value(
+    text: str, labels: dict[int, tuple[str, ...]], attribute: str
+) -> int:
+    if not text:
+        return 0
+
+    match = _CODED_VALUE.fullmatch(text)
+    allowed = _describe_codes(labels)
+    if match is None:
+        raise InvalidValue(
+            f'"{text}" is not a valid {attribute}. Use one of: {allowed}.'
+        )
+
+    code = int(match["code"])
+    if code not in labels:
+        raise InvalidValue(
+            f'"{text}" is not a valid {attribute}: there is no code {code}. '
+            f"Use one of: {allowed}."
+        )
+
+    label = match["label"]
+    if label is not None and _simplify(label) not in map(_simplify, labels[code]):
+        raise InvalidValue(
+            f'"{text}" is not a valid {attribute}: code {code} means '
+            f'"{labels[code][0]}", not "{label.strip()}".'
+        )
+    return code
+
+
+def _describe_codes(labels: dict[int, tuple[str, ...]]) -> str:
+    return ", ".join(f"{code} ({names[0]})" for code, names in labels.items())
+
+
+def _simplify(label: str) -> str:
+    return " ".join(label.split()).casefold()
