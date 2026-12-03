@@ -39,11 +39,21 @@ class EthnicityDiversityPolicy(AllocationPolicy):
 
     @override
     def evaluate_teams(self, teams: list[TeamData]) -> PolicyEvaluation:
-        results = [result for team in teams if (result := self._check_diversity(team)) is not None]
+        results = [result for team in teams if (result := self._evaluate_team(team)) is not None]
         if not results: return PolicyEvaluation(1.0)
-        overall_score = sum(score for score, _ in results) / len(results)
-        return PolicyEvaluation(overall_score, [violation for _, violation in results if violation])
+        overall_score = sum(evaluation.score for evaluation in results) / len(results)
+        violations = [violation for evaluation in results if evaluation.violations for violation in evaluation.violations]
+        return PolicyEvaluation(overall_score, violations)
 
     @override
     def _evaluate_team(self, team: TeamData) -> PolicyEvaluation:
-        return super()._evaluate_team(team)
+        disclosed_ethnicities = [member.ethnicity for member in team.members if member.ethnicity != 0]
+        if len(disclosed_ethnicities) < 2:
+            return None
+        min_ethnicities_required = min(self.min_categories, len(disclosed_ethnicities))
+        num_distinct_ethnicities = len(Counter(disclosed_ethnicities))
+        if num_distinct_ethnicities >= min_ethnicities_required:
+            return 1.0, None
+        return PolicyEvaluation(num_distinct_ethnicities/min_ethnicities_required, [PolicyViolation(
+            f"{team.name} has {num_distinct_ethnicities} disclosed ethnicities among {len(disclosed_ethnicities)} disclosed students (wanted at least {min_ethnicities_required})."
+        )])
