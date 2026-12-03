@@ -124,4 +124,61 @@ def is_better(a: Evaluation, b: Evaluation) -> bool:
         return a.hard_violations < b.hard_violations
     return a.soft_score > b.soft_score
 
-# Step 6: generate_allocation(students, policies, time_limit, seed)
+def improve(
+    teams: list[TeamData],
+    policies: list[AllocationPolicy],
+    rng: random.Random,
+    deadline: float
+) -> list[TeamData]:
+    """
+    Improve an allocation by swapping students between different teams.
+
+    A swap is accepted only if it improves the evaluation.
+    The algorithm stops when the deadline is reached.
+    """
+
+    improved_teams = [
+        TeamData(
+            name=team.name,
+            members=list(team.members)
+        )
+        for team in teams
+    ]
+
+    non_empty_teams = [
+        index
+        for index, team in enumerate(improved_teams)
+        if team.members
+    ]
+    if len(non_empty_teams) < 2:
+        return improved_teams
+
+    current_evaluation = evaluate(improved_teams, policies)   # evaluate the initial allocation.
+
+    while time.monotonic() < deadline:                        # try swapping until the deadline.
+
+        team_a, team_b = rng.sample(non_empty_teams, 2)       # select two teams randomly.
+
+        members_a = improved_teams[team_a].members
+        members_b = improved_teams[team_b].members
+
+        student_a_index = rng.randrange(len(members_a))       # select one random student from each team.
+        student_b_index = rng.randrange(len(members_b))
+
+        student_a = members_a[student_a_index]
+        student_b = members_b[student_b_index]
+
+        members_a[student_a_index] = student_b                # swap the students.
+        members_b[student_b_index] = student_a
+
+        new_evaluation = evaluate(improved_teams, policies)   # evaluate the new allocation.
+
+        if is_better(new_evaluation, current_evaluation):     # if the new allocation is better, keep the swap.
+                                                              
+            current_evaluation = new_evaluation
+
+        else:
+            members_a[student_a_index] = student_a            # undo the swap.
+            members_b[student_b_index] = student_b
+
+    return improved_teams
