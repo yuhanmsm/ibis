@@ -15,10 +15,7 @@ class AdditionalAttributesPolicy(AllocationPolicy):
             raise ValueError("attribute must be a non-empty column name.")
         super().__init__(name, priority, hard_condition)
         self.attribute = attribute
-
-    def _values(self, team: TeamData) -> list[str]:
-        raw_values = (member.get_attribute(self.attribute) for member in team.members)
-        return [value.strip().lower() for value in raw_values if value and value.strip()]
+        
 
     @override
     def _evaluate_team(self, team: TeamData) -> PolicyEvaluation:
