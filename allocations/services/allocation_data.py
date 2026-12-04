@@ -22,6 +22,8 @@ class StudentData:
     gender: int = 0
     ethnicity: int = 0
     c_score: int | None = None
+    ambition: int | None = None
+    schedule: int | None = None
 
 
 @dataclass
