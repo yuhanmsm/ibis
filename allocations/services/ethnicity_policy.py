@@ -19,23 +19,11 @@ class EthnicityDiversityPolicy(AllocationPolicy):
         5: "Other ethnic group (e.g. Arab)"
     }
 
-    def __init__(self, min_categories: int, priority: int, hard_condition: bool = False):
+    def __init__(self, min_categories: int, priority: int = 4, hard_condition: bool = False):
         if min_categories < 2:
             raise ValueError("min_categories must be at least 2.")
         super().__init__("Ethinicity diversity policy", priority, hard_condition)
         self.min_categories = min_categories
-
-    def _check_diversity(self, team: TeamData) -> tuple[float, PolicyViolation | None] | None:
-        disclosed_ethnicities = [member.ethnicity for member in team.members if member.ethnicity != 0]
-        if len(disclosed_ethnicities) < 2:
-            return None
-        min_ethnicities_required = min(self.min_categories, len(disclosed_ethnicities))
-        num_distinct_ethnicities = len(Counter(disclosed_ethnicities))
-        if num_distinct_ethnicities >= min_ethnicities_required:
-            return 1.0, None
-        return num_distinct_ethnicities/min_ethnicities_required, PolicyViolation(
-            f"{team.name} has {num_distinct_ethnicities} disclosed ethnicities among {len(disclosed_ethnicities)} disclosed students (wanted at least {min_ethnicities_required})."
-        )
 
     @override
     def evaluate_teams(self, teams: list[TeamData]) -> PolicyEvaluation:
