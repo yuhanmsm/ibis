@@ -71,3 +71,8 @@ def make_team(name: str = "Team 1", *c_scores: int | None) -> TeamData:
         for i, score in enumerate(c_scores, start=1)
     ]
     return TeamData(name=name, members=members)
+
+def make_team_with_corresponding_genders(*genders: int | None) -> TeamData:
+    """Create a TeamData populated with students of genders according to input"""
+    members = [make_student(gender=gender) for gender in genders]
+    return TeamData("Team name", members)
