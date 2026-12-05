@@ -3,7 +3,7 @@ from django.test import TestCase
 from allocations.services.gender_policy import GenderRepresentationPolicy
 from allocations.tests.helpers import make_team
 
-class GenderRepresntationPolicyTestCase(TestCase):
+class GenderRepresentationPolicyTestCase(TestCase):
     def setUp(self):
         self.policy = GenderRepresentationPolicy()
 
