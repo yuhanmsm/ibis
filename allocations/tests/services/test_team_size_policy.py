@@ -7,6 +7,27 @@ class TeamSizePolicyTestCase(TestCase):
     def setUp(self):
         self.policy = TeamSizePolicy()
 
+    def test_is_hard_condition_by_default(self):
+        self.assertTrue(TeamSizePolicy().hard_condition)
+
+    def test_hard_condition_can_be_overriden(self):
+        policy = TeamSizePolicy(hard_condition=False)
+        self.assertFalse(policy.hard_condition)
+
+    def test_invalid_limits_are_rejected(self):
+        for minimum_size, maximum_size in ((0,5), (-1,3), (5,4)):
+            with self.subTest(min_size=minimum_size, max_size=maximum_size):
+                with self.assertRaises(ValueError):
+                    TeamSizePolicy(min_size=minimum_size, max_size=maximum_size)
+
+    def test_equal_min_and_max_is_allowed(self):
+        policy = TeamSizePolicy(min_size=5, max_size=5)
+        self.assertTrue(policy.evaluate_teams([make_team(size=5)]).satisfied)
+
+    def test_negative_priority_is_rejected(self):
+        with self.assertRaises(ValueError):
+            TeamSizePolicy(priority=-1)
+
     def test_satisfied_team_scores_one_with_no_violations(self):
         result = self.policy.evaluate_teams([make_team(size=4)])
         self.assertEqual(result.score, 1.0)
