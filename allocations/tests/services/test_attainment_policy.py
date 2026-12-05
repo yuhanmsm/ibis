@@ -40,7 +40,7 @@ class AttainmentPolicyTestCase(SimpleTestCase):
         it should be accepted without violations.
         """
         policy = AttainmentPolicy(priority=50, max_spread=15)
-        team = make_team(name="Team 1", c_score=(60, 75))
+        team = make_team(name="Team 1", c_scores=(60, 75))
 
         result = policy.evaluate_teams([team])
 

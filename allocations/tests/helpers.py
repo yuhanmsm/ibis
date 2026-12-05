@@ -68,11 +68,13 @@ def make_team(
         c_scores: tuple[int | None, ...] | None = None,
         genders: tuple[int, ...] | None = None,
         ethnicities: tuple[int, ...] | None = None, 
+        size: int | None = None
     ) -> TeamData:
 
     """Create a TeamData populated with students having the given c-scores, genders and/or ethnicities."""
 
-    num_students = max((len(values) for values in (c_scores, genders, ethnicities) if values is not None), default=0)
+    num_students = (size if size is not None else 
+                    max((len(values) for values in (c_scores, genders, ethnicities) if values is not None), default=0))
 
     members = [
         make_student(
