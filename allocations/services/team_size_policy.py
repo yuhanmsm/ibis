@@ -19,22 +19,20 @@ class TeamSizePolicy(AllocationPolicy):
         self.min_size: int = min_size
         self.max_size: int = max_size
 
-    def _violation(self, team: TeamData) -> PolicyViolation | None:
-        number_of_members = len(team.members)
-        if number_of_members < self.min_size or number_of_members > self.max_size:
-            return PolicyViolation(
-                f"{team.name} has {number_of_members} members. Member size should be {self.min_size} to {self.max_size}."
-            )
-        return None
 
     @override
     def evaluate_teams(self, teams: list[TeamData]) -> PolicyEvaluation:
-        violations = [
-            violation for team in teams if (violation := self._violation(team))
+        violations = [ 
+            evaluation.violations[0] for team in teams if (evaluation := self._evaluate_team(team))
         ]
         score = 1 if not teams else 1 - (len(violations) / len(teams))
         return PolicyEvaluation(score, violations)
 
     @override
     def _evaluate_team(self, team: TeamData) -> PolicyEvaluation:
-        return super()._evaluate_team(team)
+        number_of_members = len(team.members)
+        if number_of_members < self.min_size or number_of_members > self.max_size:
+            return PolicyEvaluation(0, [PolicyViolation(
+                    f"{team.name} has {number_of_members} members. Member size should be {self.min_size} to {self.max_size}."
+            )])
+        return None
