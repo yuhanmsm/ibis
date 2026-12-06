@@ -18,7 +18,7 @@ class ProjectModelTestCase(TestCase):
         """Create the required user & project models."""
         self.owner: User = create_user()
         self.project: Project = Project.objects.create(
-            name="SEG Group Project", owner=self.owner
+            name="Ibis", owner=self.owner
         )
 
     def assert_project_is_valid(self):
@@ -43,7 +43,7 @@ class ProjectModelTestCase(TestCase):
         self.assert_project_is_invalid()
 
     def test_str_returns_project_name(self):
-        self.assertEqual(str(self.project), "SEG Group Project")
+        self.assertEqual(str(self.project), "Ibis")
 
 
 class ProjectPolicyConfigModelTestCase(TestCase):
@@ -52,7 +52,7 @@ class ProjectPolicyConfigModelTestCase(TestCase):
     def setUp(self):
         self.owner: User = create_user()
         self.project: Project = Project.objects.create(
-            name="Cohort 2026", owner=self.owner
+            name="Ibis", owner=self.owner
         )
         self.config: ProjectPolicyConfig = ProjectPolicyConfig.objects.create(
             project=self.project
@@ -129,7 +129,7 @@ class StudentAndTeamModelTestCase(TestCase):
 
     def setUp(self):
         self.owner: User = create_user()
-        self.project: Project = Project.objects.create(name="Cohort 2026", owner=self.owner)
+        self.project: Project = Project.objects.create(name="Ibis", owner=self.owner)
         self.student: Student = Student.objects.create(
             project=self.project,
             first_name="Foo",
