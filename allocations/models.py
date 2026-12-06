@@ -1,4 +1,4 @@
-from typing import override
+from typing import TYPE_CHECKING, Protocol, override
 
 from django.conf import settings
 from django.contrib.auth.models import AbstractUser
@@ -12,12 +12,22 @@ from allocations.services.gender_policy import GenderRepresentationPolicy
 from allocations.services.policies import AllocationPolicy
 from allocations.services.team_size_policy import TeamSizePolicy
 
+if TYPE_CHECKING:
+    from collections.abc import Iterable
+
+    class _StudentRelatedManager(Protocol):
+        def all(self) -> Iterable[Student]: ...
+        def count(self) -> int: ...
+
 
 class Project(models.Model):
     name: str = models.CharField(max_length=50)
     owner: models.ForeignKey = models.ForeignKey(
         settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="projects"
     )
+
+    if TYPE_CHECKING:
+        id: int = ...
 
     @override
     def __str__(self):
@@ -45,7 +55,7 @@ class ProjectPolicyConfig(models.Model):
     gender_priority: int = models.PositiveSmallIntegerField(
         default=80, validators=[MaxValueValidator(100)]
     )
-    gender_priority_hard_condition: bool = models.BooleanField(default=False)
+    gender_hard_condition: bool = models.BooleanField(default=False)
 
     # Prior attainment policy fields
     prior_attainment_priority: int = models.PositiveSmallIntegerField(
@@ -86,11 +96,11 @@ class ProjectPolicyConfig(models.Model):
                     hard_condition=self.team_size_hard_condition,
                 )
             )
-        if self.gender_priority > 0 or self.gender_priority_hard_condition:
+        if self.gender_priority > 0 or self.gender_hard_condition:
             policies.append(
                 GenderRepresentationPolicy(
                     priority=self.gender_priority,
-                    hard_condition=self.gender_priority_hard_condition,
+                    hard_condition=self.gender_hard_condition,
                 )
             )
         if self.prior_attainment_priority > 0 or self.prior_attainment_hard_condition:
@@ -137,6 +147,10 @@ class Team(models.Model):
     )
     name: str = models.CharField(max_length=100)
 
+    if TYPE_CHECKING:
+        id: int = ...
+        members: _StudentRelatedManager = ...
+
 
 class Student(models.Model):
     project: Project = models.ForeignKey(
@@ -153,6 +167,9 @@ class Student(models.Model):
     c_score: int | None = models.PositiveSmallIntegerField(null=True, blank=True)
     ambition: int | None = models.IntegerField(null=True, blank=True)
     schedule: int | None = models.IntegerField(null=True, blank=True)
+
+    if TYPE_CHECKING:
+        id: int = ...
 
     class Meta:
         constraints: list[models.UniqueConstraint] = [
