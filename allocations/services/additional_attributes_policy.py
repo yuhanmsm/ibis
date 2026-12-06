@@ -10,33 +10,39 @@ from allocations.services.policies import (
 
 class AdditionalAttributesPolicy(AllocationPolicy):
 
-    def __init__(self, name: str, attribute: str, priority: int = 5, hard_condition = False):
-        if not attribute.strip():
-            raise ValueError("attribute must be a non-empty column name.")
-        super().__init__(name, priority, hard_condition)
+    SUPPORTED_ATTRIBUTES: ClassVar[tuple[str, ...]] = ("ambition", "schedule")
+
+    def __init__(self, name: str, attribute: str, priority: int = 10, hard_condition = False):
+        if attribute not in self.SUPPORTED_ATTRIBUTES:
+            raise ValueError(
+                f"Unsupported attribute '{attribute}'. "
+                f"Choose from: {', '.join(self.SUPPORTED_ATTRIBUTES)}."
+            )
+        super().__init__(f"Same {attribute}", priority, hard_condition)
         self.attribute = attribute
         
 
     @override
     def _evaluate_team(self, team: TeamData) -> PolicyEvaluation:
-        ambitions = [member.ambition for member in team.members]
-        schedules = [member.schedule for member in team.members]
+        if team is None or len(team.members) == 0:
+            return PolicyEvaluation(1.0, [])
 
-        ambitions_count = Counter(ambitions)
-        schedules_count = Counter(schedules)
+        values = [
+            getattr(member, self.attribute)
+            for member in team.members
+            if getattr(member, self.attribute) is not None
+        ]
 
-        ambitions_score = ambitions_count.most_common(1)[0][1] / len(team.members)
-        schedules_score = schedules_count.most_common(1)[0][1] / len(team.members)
-
-        if len(ambitions) < 2 and len(schedules) < 2:
+        if len(values) < 2:
             return None
-        if len(ambitions_count) == 1 and len(schedules_count) == 1:
-            return PolicyEvaluation(1.0, None)
 
-        score = (ambitions_score + schedules_score) / 2
-        breakdown = ", ".join([f"{value} ({name})" for value, name in ambitions_count.most_common()] 
-                              + [f"{value} ({name})" for value, name in schedules_count.most_common()])
-        violation = [PolicyViolation(f"{team.name} mixes {len(ambitions_count) + len(schedules_count)} values of 'ambition' and 'schedule': {breakdown}.")]
+        counts = Counter(values)
+        if len(counts) == 1:
+            return PolicyEvaluation(1.0, [])
+
+        score = counts.most_common(1)[0][1] / len(values)
+        breakdown = ", ".join(f"{value} ({number})" for value, number in counts.most_common())
+        violation = [PolicyViolation(f"{team.name} mixes {len(counts)} values of '{self.attribute}': {breakdown}.")]
         return PolicyEvaluation(score, violation)
 
     @override

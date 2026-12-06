@@ -16,7 +16,7 @@ class AttainmentPolicyTestCase(SimpleTestCase):
     def test_perfect_score_policy_evaluation(self):
         """0 spread should raise 0 policy violations."""
         policy = AttainmentPolicy(priority=50, max_spread=15)
-        team = make_team("Team 1", 75, 75, 75, 75)
+        team = make_team(name="Team 1", c_scores=(75, 75, 75, 75))
 
         result = policy.evaluate_teams([team])
 
@@ -27,7 +27,7 @@ class AttainmentPolicyTestCase(SimpleTestCase):
     def test_maximum_spread_policy_evaluation(self):
         """Maximum spread should raise a policy violation."""
         policy = AttainmentPolicy(priority=50, max_spread=15)
-        team = make_team("Team 1", 0, 100)
+        team = make_team(name="Team 1", c_scores=(0, 100))
 
         result = policy.evaluate_teams([team])
 
@@ -40,7 +40,7 @@ class AttainmentPolicyTestCase(SimpleTestCase):
         it should be accepted without violations.
         """
         policy = AttainmentPolicy(priority=50, max_spread=15)
-        team = make_team("Team 1", 60, 75)
+        team = make_team(name="Team 1", c_scores=(60, 75))
 
         result = policy.evaluate_teams([team])
 
@@ -50,7 +50,7 @@ class AttainmentPolicyTestCase(SimpleTestCase):
     def test_too_large_spread_policy_evaluation(self):
         """If the spread is larger than the allowed spread a violation should be raised."""
         policy = AttainmentPolicy(priority=50, max_spread=15)
-        team = make_team("Team 1", 60, 76)
+        team = make_team(name="Team 1", c_scores=(60, 76))
 
         result = policy.evaluate_teams([team])
 
@@ -62,7 +62,7 @@ class AttainmentPolicyTestCase(SimpleTestCase):
     def test_missing_c_scores_policy_evaluation(self):
         """None type scores should be ignored from spread calculations."""
         policy = AttainmentPolicy(priority=50, max_spread=10)
-        team = make_team("Team 1", 80, None, 85, None)
+        team = make_team(name="Team 1", c_scores=(80, None, 85, None))
 
         result = policy.evaluate_teams([team])
 
@@ -72,7 +72,7 @@ class AttainmentPolicyTestCase(SimpleTestCase):
     def test_teams_with_one_member_policy_evaluation(self):
         """Teams with only 1 student should automatically get a max score."""
         policy = AttainmentPolicy(priority=50, max_spread=10)
-        team = make_team("Team 1", 80, None, None)
+        team = make_team(name="Team 1", c_scores=(80, None, None))
 
         result = policy.evaluate_teams([team])
 
@@ -91,8 +91,8 @@ class AttainmentPolicyTestCase(SimpleTestCase):
     def test_multiple_team_policy_evaluation(self):
         """Test that multiple teams have the overall score be an average."""
         policy = AttainmentPolicy(priority=50, max_spread=15)
-        team_a = make_team("Team A", 80, 80)
-        team_b = make_team("Team B", 50, 70)
+        team_a = make_team(name="Team A", c_scores=(80, 80))
+        team_b = make_team(name="Team B", c_scores=(50, 70))
 
         result = policy.evaluate_teams([team_a, team_b])
 
