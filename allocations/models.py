@@ -132,7 +132,7 @@ class ProjectPolicyConfig(models.Model):
 
 
 class Student(models.Model):
-    project: str = models.ForeignKey(
+    project: Project = models.ForeignKey(
         Project, on_delete=models.CASCADE, related_name="students"
     )
     first_name: str = models.CharField(max_length=100)
@@ -140,9 +140,9 @@ class Student(models.Model):
     email: str = models.EmailField()
     gender: int = models.PositiveSmallIntegerField(default=0)
     ethnicity: int = models.PositiveSmallIntegerField(default=0)
-    c_score: int = models.PositiveSmallIntegerField(null=True, blank=True)
-    ambition: int = models.IntegerField(null=True, blank=True)
-    schedule: int = models.IntegerField(null=True, blank=True)
+    c_score: int | None = models.PositiveSmallIntegerField(null=True, blank=True)
+    ambition: int | None = models.IntegerField(null=True, blank=True)
+    schedule: int | None = models.IntegerField(null=True, blank=True)
 
     class Meta:
         constraints: list[models.UniqueConstraint] = [
@@ -153,11 +153,11 @@ class Student(models.Model):
 
 
 class Team(models.Model):
-    project: str = models.ForeignKey(
+    project: Project = models.ForeignKey(
         Project, on_delete=models.CASCADE, related_name="teams"
     )
     name: str = models.CharField(max_length=100)
-    members: list[str] = models.ManyToManyField(Student, related_name="teams")
+    members: models.ManyToManyField[Student] = models.ManyToManyField(Student, related_name="teams")
 
 
 class User(AbstractUser):
