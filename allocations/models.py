@@ -45,7 +45,7 @@ class ProjectPolicyConfig(models.Model):
     gender_priority: int = models.PositiveSmallIntegerField(
         default=80, validators=[MaxValueValidator(100)]
     )
-    gender_hard_condition: bool = models.BooleanField(default=False)
+    gender_priority_hard_condition: bool = models.BooleanField(default=False)
 
     # Prior attainment policy fields
     prior_attainment_priority: int = models.PositiveSmallIntegerField(
@@ -77,7 +77,7 @@ class ProjectPolicyConfig(models.Model):
 
     def to_allocation_policies(self) -> list[AllocationPolicy]:
         policies: list[AllocationPolicy] = []
-        if self.team_size_priority > 0:
+        if self.team_size_priority > 0 or self.team_size_hard_condition:
             policies.append(
                 TeamSizePolicy(
                     min_size=self.min_team_size,
@@ -86,14 +86,14 @@ class ProjectPolicyConfig(models.Model):
                     hard_condition=self.team_size_hard_condition,
                 )
             )
-        if self.gender_priority > 0:
+        if self.gender_priority > 0 or self.gender_priority_hard_condition:
             policies.append(
                 GenderRepresentationPolicy(
                     priority=self.gender_priority,
-                    hard_condition=self.gender_hard_condition,
+                    hard_condition=self.gender_priority_hard_condition,
                 )
             )
-        if self.prior_attainment_priority > 0:
+        if self.prior_attainment_priority > 0 or self.prior_attainment_hard_condition:
             policies.append(
                 AttainmentPolicy(
                     priority=self.prior_attainment_priority,
@@ -101,7 +101,10 @@ class ProjectPolicyConfig(models.Model):
                     hard_condition=self.prior_attainment_hard_condition,
                 )
             )
-        if self.ethnicity_diversity_priority > 0:
+        if (
+            self.ethnicity_diversity_priority > 0
+            or self.ethnicity_diversity_hard_condition
+        ):
             policies.append(
                 EthnicityDiversityPolicy(
                     priority=self.ethnicity_diversity_priority,
@@ -109,7 +112,7 @@ class ProjectPolicyConfig(models.Model):
                     hard_condition=self.ethnicity_diversity_hard_condition,
                 )
             )
-        if self.ambition_priority > 0:
+        if self.ambition_priority > 0 or self.ambition_hard_condition:
             policies.append(
                 AdditionalAttributesPolicy(
                     attribute="ambition",
@@ -117,7 +120,7 @@ class ProjectPolicyConfig(models.Model):
                     hard_condition=self.ambition_hard_condition,
                 )
             )
-        if self.schedule_priority > 0:
+        if self.schedule_priority > 0 or self.schedule_hard_condition:
             policies.append(
                 AdditionalAttributesPolicy(
                     attribute="schedule",
