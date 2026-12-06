@@ -29,6 +29,10 @@ def log_in(request):
     return render(request, 'log_in.html', {'form': form})
 
 
+def define_policies(request):
+    return render(request, 'define_policies.html')
+
+
 @require_POST
 def log_out(request):
     """Log the user out. Only POST requests are allowed (see base.html)."""
