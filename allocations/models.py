@@ -4,6 +4,13 @@ from django.conf import settings
 from django.core.validators import MaxValueValidator, MinValueValidator
 from django.db import models
 
+from allocations.services.attainment_policy import AttainmentPolicy
+from allocations.services.gender_policy import GenderRepresentationPolicy
+from allocations.services.policies import AllocationPolicy
+from allocations.services.team_size_policy import TeamSizePolicy
+from allocations.services.ethnicity_policy import EthnicityDiversityPolicy
+
+
 class Project(models.Model):
     name: models.CharField = models.CharField(max_length=50)
     owner: models.ForeignKey = models.ForeignKey(
@@ -13,6 +20,7 @@ class Project(models.Model):
     @override
     def __str__(self):
         return str(self.name)
+
 
 class ProjectPolicyConfig(models.Model):
     project: models.OneToOneField = models.OneToOneField(
@@ -71,6 +79,43 @@ class ProjectPolicyConfig(models.Model):
 
     # Additional attribute policy fields
     # TODO
+
+    def to_allocation_policies(self) -> list[AllocationPolicy]:
+        policies: list[AllocationPolicy] = []
+        if self.team_size_priority > 0:
+            policies.append(
+                TeamSizePolicy(
+                    min_size=self.min_team_size,
+                    max_size=self.max_team_size,
+                    priority=self.team_size_priority,
+                    hard_condition=self.team_size_hard_condition,
+                )
+            )
+        if self.gender_priority > 0:
+            policies.append(
+                GenderRepresentationPolicy(
+                    priority=self.gender_priority,
+                    hard_condition=self.gender_hard_condition,
+                )
+            )
+        if self.prior_attainment_priority > 0:
+            policies.append(
+                AttainmentPolicy(
+                    priority=self.prior_attainment_priority,
+                    max_spread=self.prior_attainment_max_spread,
+                    hard_condition=self.prior_attainment_hard_condition,
+                )
+            )
+        if self.ethnicity_diversity_priority > 0:
+            policies.append(
+                EthnicityDiversityPolicy(
+                    priority=self.ethnicity_diversity_priority,
+                    min_categories=self.ethnicity_diversity_min_categories,
+                    hard_condition=self.ethnicity_diversity_hard_condition,
+                )
+            )
+        return policies
+
 
 class User(AbstractUser):
     """A user of the group allocation application.
