@@ -131,9 +131,19 @@ class ProjectPolicyConfig(models.Model):
         return policies
 
 
+class Team(models.Model):
+    project: Project = models.ForeignKey(
+        Project, on_delete=models.CASCADE, related_name="teams"
+    )
+    name: str = models.CharField(max_length=100)
+
+
 class Student(models.Model):
     project: Project = models.ForeignKey(
         Project, on_delete=models.CASCADE, related_name="students"
+    )
+    team: Team | None = models.ForeignKey(
+        Team, on_delete=models.SET_NULL, null=True, blank=True, related_name="members"
     )
     first_name: str = models.CharField(max_length=100)
     last_name: str = models.CharField(max_length=100)
@@ -150,14 +160,6 @@ class Student(models.Model):
                 fields=["project", "email"], name="unique_student_email_per_project"
             )
         ]
-
-
-class Team(models.Model):
-    project: Project = models.ForeignKey(
-        Project, on_delete=models.CASCADE, related_name="teams"
-    )
-    name: str = models.CharField(max_length=100)
-    members: models.ManyToManyField[Student] = models.ManyToManyField(Student, related_name="teams")
 
 
 class User(AbstractUser):
