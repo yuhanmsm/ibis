@@ -1,14 +1,15 @@
 from typing import override
 
 from django.conf import settings
+from django.contrib.auth.models import AbstractUser
 from django.core.validators import MaxValueValidator, MinValueValidator
 from django.db import models
 
 from allocations.services.attainment_policy import AttainmentPolicy
+from allocations.services.ethnicity_policy import EthnicityDiversityPolicy
 from allocations.services.gender_policy import GenderRepresentationPolicy
 from allocations.services.policies import AllocationPolicy
 from allocations.services.team_size_policy import TeamSizePolicy
-from allocations.services.ethnicity_policy import EthnicityDiversityPolicy
 
 
 class Project(models.Model):
@@ -126,9 +127,9 @@ class User(AbstractUser):
     can share an email address.
     """
 
-    first_name: CharField = CharField(max_length=50)
-    last_name: CharField = CharField(max_length=50)
-    email: EmailField = EmailField(unique=True)
+    first_name: models.CharField = models.CharField(max_length=50)
+    last_name: models.CharField = models.CharField(max_length=50)
+    email: models.EmailField = models.EmailField(unique=True)
 
     class Meta:
         ordering: list[str] = ["last_name", "first_name"]
