@@ -128,6 +128,35 @@ class ProjectPolicyConfig(models.Model):
         return policies
 
 
+class Student(models.Model):
+    project: str = models.ForeignKey(
+        Project, on_delete=models.CASCADE, related_name="students"
+    )
+    first_name: str = models.CharField(max_length=100)
+    last_name: str = models.CharField(max_length=100)
+    email: str = models.EmailField()
+    gender: int = models.PositiveSmallIntegerField(default=0)
+    ethnicity: int = models.PositiveSmallIntegerField(default=0)
+    c_score: int = models.PositiveSmallIntegerField(null=True, blank=True)
+    ambition: int = models.IntegerField(null=True, blank=True)
+    schedule: int = models.IntegerField(null=True, blank=True)
+
+    class Meta:
+        constraints: list[models.UniqueConstraint] = [
+            models.UniqueConstraint(
+                fields=["project", "email"], name="unique_student_email_per_project"
+            )
+        ]
+
+
+class Team(models.Model):
+    project: str = models.ForeignKey(
+        Project, on_delete=models.CASCADE, related_name="teams"
+    )
+    name: str = models.CharField(max_length=100)
+    members: list[str] = models.ManyToManyField(Student, related_name="teams")
+
+
 class User(AbstractUser):
     """A user of the group allocation application.
 
