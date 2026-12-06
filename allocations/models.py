@@ -14,6 +14,64 @@ class Project(models.Model):
     def __str__(self):
         return str(self.name)
 
+class ProjectPolicyConfig(models.Model):
+    project: models.OneToOneField = models.OneToOneField(
+        Project, on_delete=models.CASCADE, related_names="policy_config"
+    )
+
+    # Team size policy fields
+    team_size_priority: models.PositiveSmallIntegerField = (
+        models.PositiveSmallIntegerField(
+            default=100, validators=[MaxValueValidator(100)]
+        )
+    )
+    min_team_size: models.PositiveSmallIntegerField = models.PositiveSmallIntegerField(
+        default=3, validators=[MinValueValidator(1)]
+    )
+    max_team_size: models.PositiveSmallIntegerField = models.PositiveSmallIntegerField(
+        default=5, validators=[MinValueValidator(1)]
+    )
+    team_size_hard_condition: models.BooleanField = models.BooleanField(default=True)
+
+    # Gender representation policy fields
+    gender_hard_condition: models.BooleanField = models.BooleanField(default=False)
+    gender_priority: models.PositiveSmallIntegerField = (
+        models.PositiveSmallIntegerField(
+            default=80, validators=[MaxValueValidator(100)]
+        )
+    )
+
+    # Prior attainment policy fields
+    prior_attainment_max_spread: models.PositiveSmallIntegerField = (
+        models.PositiveSmallIntegerField(
+            default=15, validators=[MaxValueValidator(100)]
+        )
+    )
+    prior_attainment_hard_condition: models.BooleanField = models.BooleanField(
+        default=False
+    )
+    prior_attainment_priority: models.PositiveSmallIntegerField = (
+        models.PositiveSmallIntegerField(
+            default=50, validators=[MaxValueValidator(100)]
+        )
+    )
+
+    # Ethnicity diversity policy fields
+    ethnicity_diversity_hard_condition: models.BooleanField = models.BooleanField(
+        default=False
+    )
+    ethnicity_diversity_priority: models.PositiveSmallIntegerField = (
+        models.PositiveSmallIntegerField(
+            default=80, validators=[MaxValueValidator(100)]
+        )
+    )
+    ethnicity_diversity_min_categories: models.PositiveSmallIntegerField = (
+        models.PositiveSmallIntegerField(default=3, validators=[MinValueValidator(2)])
+    )
+
+    # Additional attribute policy fields
+    # TODO
+
 class User(AbstractUser):
     """A user of the group allocation application.
 
