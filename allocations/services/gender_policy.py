@@ -17,7 +17,7 @@ class GenderRepresentationPolicy(AllocationPolicy):
         3: "other/non-binary",
     }
 
-    def __init__(self, priority: int = 2, hard_condition: bool = False):
+    def __init__(self, priority: int = 80, hard_condition: bool = False):
         super().__init__("Gender representation policy", priority, hard_condition)
 
     @override

@@ -19,7 +19,7 @@ class EthnicityDiversityPolicy(AllocationPolicy):
         5: "Other ethnic group (e.g. Arab)"
     }
 
-    def __init__(self, min_categories: int = 2, priority: int = 4, hard_condition: bool = False):
+    def __init__(self, min_categories: int = 2, priority: int = 30, hard_condition: bool = False):
         if min_categories < 2:
             raise ValueError("min_categories must be at least 2.")
         super().__init__("Ethinicity diversity policy", priority, hard_condition)

@@ -10,7 +10,7 @@ from allocations.services.policies import (
 
 class AdditionalAttributesPolicy(AllocationPolicy):
 
-    def __init__(self, name: str, attribute: str, priority: int = 5, hard_condition = False):
+    def __init__(self, name: str, attribute: str, priority: int = 10, hard_condition = False):
         if not attribute.strip():
             raise ValueError("attribute must be a non-empty column name.")
         super().__init__(name, priority, hard_condition)
@@ -19,6 +19,9 @@ class AdditionalAttributesPolicy(AllocationPolicy):
 
     @override
     def _evaluate_team(self, team: TeamData) -> PolicyEvaluation:
+        if team is None or len(team.members) == 0:
+            return PolicyEvaluation(1.0, None)
+        
         ambitions = [member.ambition for member in team.members]
         schedules = [member.schedule for member in team.members]
 

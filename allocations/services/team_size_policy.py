@@ -10,7 +10,7 @@ from allocations.services.policies import (
 
 class TeamSizePolicy(AllocationPolicy):
     def __init__(
-        self, min_size: int = 4, max_size: int = 5, priority: int = 1, hard_condition: bool = True
+        self, min_size: int = 4, max_size: int = 5, priority: int = 100, hard_condition: bool = True
     ):
         if min_size < 1 or max_size < min_size:
             raise ValueError("min_size must be between 1 and max_size.")
