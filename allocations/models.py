@@ -5,6 +5,7 @@ from django.contrib.auth.models import AbstractUser
 from django.core.validators import MaxValueValidator, MinValueValidator
 from django.db import models
 
+from allocations.services.additional_attributes_policy import AdditionalAttributesPolicy
 from allocations.services.attainment_policy import AttainmentPolicy
 from allocations.services.ethnicity_policy import EthnicityDiversityPolicy
 from allocations.services.gender_policy import GenderRepresentationPolicy
@@ -13,9 +14,9 @@ from allocations.services.team_size_policy import TeamSizePolicy
 
 
 class Project(models.Model):
-    name: models.CharField = models.CharField(max_length=50)
+    name: str = models.CharField(max_length=50)
     owner: models.ForeignKey = models.ForeignKey(
-        settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_names="projects"
+        settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_names="project"
     )
 
     @override
@@ -29,57 +30,50 @@ class ProjectPolicyConfig(models.Model):
     )
 
     # Team size policy fields
-    team_size_priority: models.PositiveSmallIntegerField = (
-        models.PositiveSmallIntegerField(
-            default=100, validators=[MaxValueValidator(100)]
-        )
+    team_size_priority: int = models.PositiveSmallIntegerField(
+        default=100, validators=[MaxValueValidator(100)]
     )
-    min_team_size: models.PositiveSmallIntegerField = models.PositiveSmallIntegerField(
+    min_team_size: int = models.PositiveSmallIntegerField(
         default=3, validators=[MinValueValidator(1)]
     )
-    max_team_size: models.PositiveSmallIntegerField = models.PositiveSmallIntegerField(
+    max_team_size: int = models.PositiveSmallIntegerField(
         default=5, validators=[MinValueValidator(1)]
     )
-    team_size_hard_condition: models.BooleanField = models.BooleanField(default=True)
+    team_size_hard_condition: bool = models.BooleanField(default=True)
 
     # Gender representation policy fields
-    gender_hard_condition: models.BooleanField = models.BooleanField(default=False)
-    gender_priority: models.PositiveSmallIntegerField = (
-        models.PositiveSmallIntegerField(
-            default=80, validators=[MaxValueValidator(100)]
-        )
+    gender_priority: int = models.PositiveSmallIntegerField(
+        default=80, validators=[MaxValueValidator(100)]
     )
+    gender_hard_condition: bool = models.BooleanField(default=False)
 
     # Prior attainment policy fields
-    prior_attainment_max_spread: models.PositiveSmallIntegerField = (
-        models.PositiveSmallIntegerField(
-            default=15, validators=[MaxValueValidator(100)]
-        )
+    prior_attainment_priority: int = models.PositiveSmallIntegerField(
+        default=50, validators=[MaxValueValidator(100)]
     )
-    prior_attainment_hard_condition: models.BooleanField = models.BooleanField(
-        default=False
+    prior_attainment_max_spread: int = models.PositiveSmallIntegerField(
+        default=15, validators=[MaxValueValidator(100)]
     )
-    prior_attainment_priority: models.PositiveSmallIntegerField = (
-        models.PositiveSmallIntegerField(
-            default=50, validators=[MaxValueValidator(100)]
-        )
-    )
+    prior_attainment_hard_condition: bool = models.BooleanField(default=False)
 
     # Ethnicity diversity policy fields
-    ethnicity_diversity_hard_condition: models.BooleanField = models.BooleanField(
-        default=False
+    ethnicity_diversity_priority: int = models.PositiveSmallIntegerField(
+        default=80, validators=[MaxValueValidator(100)]
     )
-    ethnicity_diversity_priority: models.PositiveSmallIntegerField = (
-        models.PositiveSmallIntegerField(
-            default=80, validators=[MaxValueValidator(100)]
-        )
+    ethnicity_diversity_min_categories: int = models.PositiveSmallIntegerField(
+        default=3, validators=[MinValueValidator(2)]
     )
-    ethnicity_diversity_min_categories: models.PositiveSmallIntegerField = (
-        models.PositiveSmallIntegerField(default=3, validators=[MinValueValidator(2)])
-    )
+    ethnicity_diversity_hard_condition: int = models.BooleanField(default=False)
 
     # Additional attribute policy fields
-    # TODO
+    ambition_priority: int = models.PositiveSmallIntegerField(
+        default=0, validators=[MaxValueValidator(100)]
+    )
+    ambition_hard_condition: bool = models.BooleanField(default=False)
+    schedule_priority: int = models.PositiveSmallIntegerField(
+        default=0, validators=[MaxValueValidator(100)]
+    )
+    schedule_hard_condition: bool = models.BooleanField(default=False)
 
     def to_allocation_policies(self) -> list[AllocationPolicy]:
         policies: list[AllocationPolicy] = []
@@ -113,6 +107,22 @@ class ProjectPolicyConfig(models.Model):
                     priority=self.ethnicity_diversity_priority,
                     min_categories=self.ethnicity_diversity_min_categories,
                     hard_condition=self.ethnicity_diversity_hard_condition,
+                )
+            )
+        if self.ambition_priority > 0:
+            policies.append(
+                AdditionalAttributesPolicy(
+                    attribute="ambition",
+                    priority=self.ambition_priority,
+                    hard_condition=self.ambition_hard_condition,
+                )
+            )
+        if self.schedule_priority > 0:
+            policies.append(
+                AdditionalAttributesPolicy(
+                    attribute="schedule",
+                    priority=self.schedule_priority,
+                    hard_condition=self.schedule_hard_condition,
                 )
             )
         return policies
