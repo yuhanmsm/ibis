@@ -1,3 +1,4 @@
+from typing import override
 from django.contrib.auth.models import AbstractUser
 from django.db import models
 
@@ -11,12 +12,13 @@ class User(AbstractUser):
     can share an email address.
     """
 
-    first_name = models.CharField(max_length=50)
-    last_name = models.CharField(max_length=50)
-    email = models.EmailField(unique=True)
+    first_name: CharField = CharField(max_length=50)
+    last_name: CharField = CharField(max_length=50)
+    email: EmailField = EmailField(unique=True)
 
     class Meta:
-        ordering = ['last_name', 'first_name']
+        ordering: list[str] = ["last_name", "first_name"]
 
+    @override
     def __str__(self):
-        return f'{self.get_full_name()} ({self.username})'
+        return f"{self.get_full_name()} ({self.username})"
