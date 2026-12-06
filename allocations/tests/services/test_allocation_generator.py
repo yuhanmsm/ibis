@@ -4,12 +4,16 @@ from django.test import SimpleTestCase
 
 from allocations.services.allocation_data import TeamData
 from allocations.services.allocation_generator import (
+    AllocationStatus,
     Evaluation,
     evaluate,
+    find_team_size_policy,
+    generate_allocation,
     is_better,
     make_initial_teams,
     plan_team_sizes,
 )
+from allocations.services.gender_policy import GenderRepresentationPolicy
 from allocations.services.policies import AllocationPolicy, PolicyEvaluation, PolicyViolation
 from allocations.services.team_size_policy import TeamSizePolicy
 from allocations.tests.helpers import make_student
@@ -171,3 +175,93 @@ class IsBetterTestCase(SimpleTestCase):
 
     def test_exact_tie_is_not_better(self):
         self.assertFalse(is_better(self.make(0, 0.8), self.make(0, 0.8)))
+
+class GenerateAllocationTestCase(SimpleTestCase):
+    """Tests of generate_allocation(), the whole pipeline."""
+
+    TIME_LIMIT = 0.2   # short, so the tests run quickly
+
+    def students(self, number):
+        return [make_student(email=f"s{i}@example.org") for i in range(number)]
+
+    def emails_in(self, teams):
+        return [student.email for team in teams for student in team.members]
+
+    def hard_team_size(self, min_size=4, max_size=5):
+        return TeamSizePolicy(min_size, max_size, priority=100, hard_condition=True)
+
+    def test_impossible_hard_team_size_is_infeasible(self):
+        """7 students cannot be split into teams of 4-5: no teams are returned."""
+        result = generate_allocation(self.students(7), [self.hard_team_size()],
+                                     time_limit=self.TIME_LIMIT, seed=1)
+        self.assertEqual(result.status, AllocationStatus.INFEASIBLE)
+        self.assertFalse(result.is_valid)
+        self.assertEqual(result.teams, [])
+        self.assertIn("7 students", result.message)
+
+    def test_success_allocates_every_student_exactly_once(self):
+        """Every one of 23 students appears in exactly one team."""
+        students = self.students(23)
+        result = generate_allocation(students, [self.hard_team_size()],
+                                     time_limit=self.TIME_LIMIT, seed=1)
+        self.assertEqual(result.status, AllocationStatus.SUCCESS)
+        emails = self.emails_in(result.teams)
+        self.assertEqual(len(emails), 23)
+        self.assertEqual(set(emails), {s.email for s in students})
+
+    def test_success_satisfies_hard_team_size(self):
+        """Every returned team respects the hard 4-5 limit."""
+        result = generate_allocation(self.students(23), [self.hard_team_size()],
+                                     time_limit=self.TIME_LIMIT, seed=1)
+        for team in result.teams:
+            self.assertTrue(4 <= len(team.members) <= 5)
+        self.assertTrue(all(o.evaluation.satisfied for o in result.outcomes
+                            if o.policy.hard_condition))
+
+    def test_unsatisfiable_hard_policy_gives_not_found(self):
+        """A hard policy that can never be met gives NOT_FOUND, not a false claim of impossibility."""
+        always_broken = FixedScorePolicy(0.0, priority=100, hard_condition=True, broken=True)
+        result = generate_allocation(self.students(10), [self.hard_team_size(), always_broken],
+                                     time_limit=self.TIME_LIMIT, seed=1)
+        self.assertEqual(result.status, AllocationStatus.NOT_FOUND)
+        self.assertEqual(result.teams, [])
+        self.assertIn("does not prove", result.message)
+        self.assertEqual(len(result.outcomes), 2)   # still explains which rules failed
+
+    def test_missing_team_size_policy_raises_error(self):
+        """An allocation policy without a team size rule is a configuration error."""
+        with self.assertRaises(ValueError):
+            generate_allocation(self.students(10), [GenderRepresentationPolicy(priority=50)],
+                                time_limit=self.TIME_LIMIT)
+
+    def test_two_team_size_policies_raise_error(self):
+        with self.assertRaises(ValueError):
+            find_team_size_policy([self.hard_team_size(), self.hard_team_size(3, 4)])
+
+    def test_impossible_soft_team_size_still_allocates_and_reports(self):
+        """With a soft 4-5 rule, 7 students are still allocated and the size problem is reported."""
+        soft_size = TeamSizePolicy(4, 5, priority=100, hard_condition=False)
+        result = generate_allocation(self.students(7), [soft_size],
+                                     time_limit=self.TIME_LIMIT, seed=1)
+        self.assertEqual(result.status, AllocationStatus.SUCCESS)
+        self.assertEqual(len(self.emails_in(result.teams)), 7)
+        self.assertFalse(result.outcomes[0].evaluation.satisfied)
+        self.assertIn("could not be met", result.message)
+
+    def test_no_students_is_infeasible(self):
+        result = generate_allocation([], [self.hard_team_size()], time_limit=self.TIME_LIMIT)
+        self.assertEqual(result.status, AllocationStatus.INFEASIBLE)
+
+    def test_time_limit_is_respected(self):
+        """The run finishes close to the time limit."""
+        result = generate_allocation(self.students(40), [self.hard_team_size()],
+                                     time_limit=self.TIME_LIMIT, seed=1)
+        self.assertLess(result.time_taken, self.TIME_LIMIT + 1.0)
+
+    def test_same_seed_gives_same_students_allocated(self):
+        """Seeded runs are reproducible: the same students end up allocated."""
+        a = generate_allocation(self.students(12), [self.hard_team_size(3, 3)],
+                                time_limit=0.05, seed=7)
+        b = generate_allocation(self.students(12), [self.hard_team_size(3, 3)],
+                                time_limit=0.05, seed=7)
+        self.assertEqual(sorted(self.emails_in(a.teams)), sorted(self.emails_in(b.teams)))    

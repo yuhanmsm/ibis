@@ -182,3 +182,89 @@ def improve(
             members_b[student_b_index] = student_b
 
     return improved_teams
+
+DEFAULT_TIME_LIMIT = 15.0   # seconds of search; tune after timing on PythonAnywhere
+
+
+def find_team_size_policy(policies: list[AllocationPolicy]) -> TeamSizePolicy:
+    """Return the single TeamSizePolicy. Every allocation policy must have exactly one."""
+    matches = [policy for policy in policies if isinstance(policy, TeamSizePolicy)]
+    if len(matches) != 1:
+        raise ValueError("An allocation policy must contain exactly one team size policy.")
+    return matches[0]
+
+
+def generate_allocation(
+    students: list[StudentData],
+    policies: list[AllocationPolicy],
+    time_limit: float = DEFAULT_TIME_LIMIT,
+    seed: int | None = None,
+) -> AllocationResult:
+    """Allocate every student to exactly one team, guided by the policies.
+
+    Returns SUCCESS with teams only if every hard condition is satisfied.
+    Returns INFEASIBLE when the team sizes are provably impossible, and
+    NOT_FOUND when no valid allocation was found before the time limit.
+    """
+    start = time.monotonic()
+    deadline = start + time_limit
+    rng = random.Random(seed)
+
+    # 1. Work out the team sizes
+    size_policy = find_team_size_policy(policies)
+    sizes = plan_team_sizes(len(students), size_policy.min_size, size_policy.max_size)
+
+    if sizes is None and size_policy.hard_condition:
+        return AllocationResult(
+            status=AllocationStatus.INFEASIBLE,
+            message=(
+                f"{len(students)} students cannot be split into teams of "
+                f"{size_policy.min_size}-{size_policy.max_size}. "
+                "Change the team size limits or make the team size rule soft."
+            ),
+            time_taken=time.monotonic() - start,
+        )
+    if sizes is None:
+        # Soft team size: allow smaller teams; the policy reports the violation
+        sizes = plan_team_sizes(len(students), 1, size_policy.max_size)
+        if sizes is None:
+            return AllocationResult(
+                status=AllocationStatus.INFEASIBLE,
+                message="There are no students to allocate.",
+                time_taken=time.monotonic() - start,
+            )
+
+    # 2. Random start, then improve by swapping until the deadline
+    teams = make_initial_teams(students, sizes, rng)
+    teams = improve(teams, policies, rng, deadline)
+
+    # 3. Judge the final allocation
+    final = evaluate(teams, policies)
+    elapsed = time.monotonic() - start
+
+    if final.hard_violations > 0:
+        return AllocationResult(
+            status=AllocationStatus.NOT_FOUND,
+            message=(
+                "No allocation satisfying all hard conditions was found within "
+                f"{time_limit:g} seconds. This does not prove that none exists: "
+                "try again, allow more time, or make a condition soft."
+            ),
+            outcomes=final.outcomes,   # shows which hard conditions were still broken
+            time_taken=elapsed,
+        )
+
+    unmet = sum(len(outcome.evaluation.violations) for outcome in final.outcomes)
+    if unmet == 0:
+        message = "All policy conditions were met."
+    else:
+        message = f"All hard conditions were met. {unmet} soft preference(s) could not be met."
+
+    return AllocationResult(
+        status=AllocationStatus.SUCCESS,
+        message=message,
+        teams=teams,
+        outcomes=final.outcomes,
+        soft_score=final.soft_score,
+        time_taken=elapsed,
+    )
