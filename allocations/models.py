@@ -27,7 +27,7 @@ class Project(models.Model):
     )
 
     if TYPE_CHECKING:
-        id: int
+        id: int = ...
 
     @override
     def __str__(self):
@@ -148,8 +148,8 @@ class Team(models.Model):
     name: str = models.CharField(max_length=100)
 
     if TYPE_CHECKING:
-        id: int
-        members: _StudentRelatedManager
+        id: int = ...
+        members: _StudentRelatedManager = ...
 
 
 class Student(models.Model):
@@ -169,7 +169,7 @@ class Student(models.Model):
     schedule: int | None = models.IntegerField(null=True, blank=True)
 
     if TYPE_CHECKING:
-        id: int
+        id: int = ...
 
     class Meta:
         constraints: list[models.UniqueConstraint] = [
