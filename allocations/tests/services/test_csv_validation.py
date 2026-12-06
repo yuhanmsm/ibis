@@ -9,9 +9,12 @@ from allocations.services.csv_validation import (
     check_columns,
     check_rows,
     normalise_column_name,
+    parse_ambition,
+    parse_attribute_code,
     parse_c_score,
     parse_ethnicity,
     parse_gender,
+    parse_schedule,
 )
 
 SAMPLE_COHORT = (
@@ -306,3 +309,47 @@ class ValidationProblemTest(SimpleTestCase):
 
     def test_describes_problem_with_whole_file(self):
         self.assertEqual(str(ValidationProblem("Empty.")), "Empty.")
+
+
+class ParseAttributeCodeTest(SimpleTestCase):
+    def test_reads_every_ambition_value_in_sample_file(self):
+        cases = {
+            "1: Exceed workload": 1,
+            "2: Meet workload": 2,
+            "3: Reduce workload": 3,
+            "0": None,
+        }
+        for text, code in cases.items():
+            with self.subTest(text=text):
+                self.assertEqual(parse_ambition(text), code)
+
+    def test_reads_every_schedule_value_in_sample_file(self):
+        self.assertEqual(parse_schedule("1: Yes"), 1)
+        self.assertEqual(parse_schedule("2: No"), 2)
+
+    def test_reads_blank_and_zero_as_not_provided(self):
+        for text in ("", "0", "0: Not provided", "00"):
+            with self.subTest(text=text):
+                self.assertIsNone(parse_attribute_code(text, "ambition"))
+
+    def test_accepts_any_code_and_label(self):
+        self.assertEqual(parse_attribute_code("7 : Anything at all", "ambition"), 7)
+
+    def test_rejects_values_without_a_leading_code(self):
+        for text in ("Yes", "-1", "1.5", "1; Yes"):
+            with self.subTest(text=text):
+                with self.assertRaisesMessage(InvalidValue, "not a valid schedule"):
+                    parse_attribute_code(text, "schedule")
+
+
+class CheckAttributeValuesTest(SimpleTestCase):
+    header = HEADER + ("schedule", "ambition")
+
+    def test_reports_invalid_additional_attributes(self):
+        problems = problems_in(row() + ("Yes", "lots"), header=self.header)
+        self.assertEqual(
+            [problem.column for problem in problems], ["ambition", "schedule"]
+        )
+
+    def test_accepts_valid_additional_attributes(self):
+        self.assertEqual(problems_in(row() + ("1: Yes", "0"), header=self.header), [])

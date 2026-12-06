@@ -19,6 +19,8 @@ EMAIL = "email"
 GENDER = "gender"
 ETHNICITY = "ethnicity"
 C_SCORE = "c_score"
+AMBITION = "ambition"
+SCHEDULE = "schedule"
 
 REQUIRED_COLUMNS = (FIRST_NAME, LAST_NAME, EMAIL)
 
@@ -154,7 +156,8 @@ def check_rows(table: CsvTable, layout: ColumnLayout) -> list[ValidationProblem]
     """Check the values in every row of a cohort file
 
     Checks that names and emails are present, that emails are valid and
-    unique, and that gender, ethnicity and C-score values can be interpreted.
+    unique, and that gender, ethnicity, C-score, ambition and schedule values
+    can be interpreted.
     A row with the wrong number of values is reported and not checked further,
     because its values cannot be matched safely to columns.
 
@@ -222,6 +225,39 @@ def parse_c_score(text: str) -> int | None:
     return score
 
 
+def parse_attribute_code(text: str, attribute: str) -> int | None:
+    """Read the value of an additional attribute such as "1: Exceed workload"
+
+    The brief does not list the codes of additional attributes, so any whole
+    number is accepted, with any label after it.
+
+    :param text: The value as written in the file
+    :param attribute: The name of the attribute, for use in messages
+    :returns: The code, or None for a blank value or 0, which mean not provided
+    :raises InvalidValue: If the value does not start with a whole number
+    """
+    if not text:
+        return None
+    match = _CODED_VALUE.fullmatch(text)
+    if match is None:
+        raise InvalidValue(
+            f'"{text}" is not a valid {attribute}. It must be a whole number, '
+            'optionally followed by a colon and a label, such as "1: Yes".'
+        )
+    code = int(match["code"])
+    return None if code == 0 else code
+
+
+def parse_ambition(text: str) -> int | None:
+    """Read an ambition value such as "2: Meet workload"; see parse_attribute_code"""
+    return parse_attribute_code(text, "ambition")
+
+
+def parse_schedule(text: str) -> int | None:
+    """Read a schedule value such as "1: Yes"; see parse_attribute_code"""
+    return parse_attribute_code(text, "schedule")
+
+
 def _check_names(row: CsvRow, layout: ColumnLayout) -> list[ValidationProblem]:
     return [
         ValidationProblem(
@@ -272,6 +308,8 @@ def _check_values(row: CsvRow, layout: ColumnLayout) -> list[ValidationProblem]:
         (GENDER, parse_gender),
         (ETHNICITY, parse_ethnicity),
         (C_SCORE, parse_c_score),
+        (AMBITION, parse_ambition),
+        (SCHEDULE, parse_schedule),
     ):
         if not layout.has(column):
             continue
