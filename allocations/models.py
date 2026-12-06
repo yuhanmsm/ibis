@@ -16,7 +16,7 @@ from allocations.services.team_size_policy import TeamSizePolicy
 class Project(models.Model):
     name: str = models.CharField(max_length=50)
     owner: models.ForeignKey = models.ForeignKey(
-        settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_names="project"
+        settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="projects"
     )
 
     @override
@@ -26,7 +26,7 @@ class Project(models.Model):
 
 class ProjectPolicyConfig(models.Model):
     project: models.OneToOneField = models.OneToOneField(
-        Project, on_delete=models.CASCADE, related_names="policy_config"
+        Project, on_delete=models.CASCADE, related_name="policy_config"
     )
 
     # Team size policy fields
