@@ -9,7 +9,7 @@ from allocations.services.policies import (
 
 
 class AttainmentPolicy(AllocationPolicy):
-    def __init__(self, priority: int, max_spread: int, hard_condition: bool = False):
+    def __init__(self, max_spread: int, priority: int = 50, hard_condition: bool = False):
         if not 0 <= max_spread <= 100:
             raise ValueError("max_spread must be between 0 and 100.")
         super().__init__("Attainment policy", priority, hard_condition)
