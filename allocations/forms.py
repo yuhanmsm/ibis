@@ -81,3 +81,16 @@ class UserUpdateForm(BootstrapFormMixin, forms.ModelForm):
     class Meta:
         model = User
         fields = ['username', 'first_name', 'last_name', 'email', 'is_superuser']
+
+class TeamSizeForm(BootstrapFormMixin, forms.Form):
+    min_size = forms.IntegerField(
+        label="Minimum team size",
+        min_value=1,
+        help_text="The minimum number of people in each team."
+    )
+
+    max_size = forms.IntegerField(
+        label="Maximum team size",
+        min_value=1,
+        help_text="The maximum number of people in each team."
+    )
