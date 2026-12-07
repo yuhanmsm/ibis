@@ -5,7 +5,7 @@ from django.contrib.auth.decorators import login_required
 from django.shortcuts import redirect, render
 from django.views.decorators.http import require_POST
 
-from allocations.forms import LogInForm, TeamSizeForm
+from allocations.forms import LogInForm, PolicyForm
 
 
 def home(request):
@@ -30,10 +30,8 @@ def log_in(request):
 
 
 def define_policies(request):
-    form = TeamSizeForm()
-    return render(request, 'define_policies.html', {
-        "form": form
-    })
+    form = PolicyForm()
+    return render(request, 'define_policies.html', {"form": form})
 
 
 @require_POST

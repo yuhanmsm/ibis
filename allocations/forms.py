@@ -82,7 +82,7 @@ class UserUpdateForm(BootstrapFormMixin, forms.ModelForm):
         model = User
         fields = ['username', 'first_name', 'last_name', 'email', 'is_superuser']
 
-class TeamSizeForm(BootstrapFormMixin, forms.Form):
+class PolicyForm(BootstrapFormMixin, forms.Form):
     min_size = forms.IntegerField(
         label="Minimum team size",
         min_value=1,
@@ -94,3 +94,43 @@ class TeamSizeForm(BootstrapFormMixin, forms.Form):
         min_value=1,
         help_text="The maximum number of people in each team."
     )
+
+    use_gender_policy = forms.BooleanField(
+        required=False,
+        initial=True,
+        label="Use this policy"
+    )
+
+    gender_priority = forms.IntegerField(
+        min_value=0,
+        max_value=100,
+        initial=True,
+        label="Priority (0-100) "
+    )
+
+    use_ethnicity_policy = forms.BooleanField(
+        required=False,
+        initial=True,
+        label="Use this policy"
+    )
+
+    ethnicity_priority = forms.IntegerField(
+        min_value=0,
+        max_value=100,
+        initial=True,
+        label="Priority (0-100) "
+    )
+
+    attribute = forms.ChoiceField(choices=[
+        ("ambition", "Ambition"),
+        ("schedule", "Schedule"),
+    ])
+
+    attribute_priority = forms.IntegerField(
+        min_value=0,
+        max_value=100,
+        initial=True,
+        label="Priority (0-100) "
+    )
+
+    
