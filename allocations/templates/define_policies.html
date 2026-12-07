@@ -18,6 +18,8 @@
     
     {% include 'partials/policy_card.html' with title='Ethnicity diversity' description='Avoid teams made up entirely of one ethnic group.' toggle=form.use_ethnicity_policy field_a=form.ethnicity_priority %}
     
+    {% include 'partials/policy_card.html' with title='Prior attainment' description='Prefer teams whose members have similar attainment scores within a spread.' field_a=form.attainment_spread field_b=form.attainment_priority %}
+
     {% include 'partials/policy_card.html' with title='Matching attribute' description='Prefer teams whose members share the same value of the chosen attribute.' field_a=form.attribute field_b=form.attribute_priority %}
   
     <div class="d-flex gap-2">

@@ -6,7 +6,7 @@ from django.contrib.auth.forms import (
     UserCreationForm,
 )
 
-from .models import User
+from .models import User, ProjectPolicyConfig
 
 
 class BootstrapFormMixin:
@@ -86,12 +86,14 @@ class PolicyForm(BootstrapFormMixin, forms.Form):
     min_size = forms.IntegerField(
         label="Minimum team size",
         min_value=1,
+        initial=4,
         help_text="The minimum number of people in each team."
     )
 
     max_size = forms.IntegerField(
         label="Maximum team size",
         min_value=1,
+        initial=5,
         help_text="The maximum number of people in each team."
     )
 
@@ -102,9 +104,10 @@ class PolicyForm(BootstrapFormMixin, forms.Form):
     )
 
     gender_priority = forms.IntegerField(
+        required=False,
         min_value=0,
         max_value=100,
-        initial=True,
+        initial=80,
         label="Priority (0-100) "
     )
 
@@ -115,22 +118,39 @@ class PolicyForm(BootstrapFormMixin, forms.Form):
     )
 
     ethnicity_priority = forms.IntegerField(
+        required=False,
         min_value=0,
         max_value=100,
-        initial=True,
+        initial=70,
         label="Priority (0-100) "
     )
 
-    attribute = forms.ChoiceField(choices=[
-        ("ambition", "Ambition"),
-        ("schedule", "Schedule"),
-    ])
+    attainment_spread = forms.IntegerField(
+        required=False,
+        min_value=0,
+        max_value=100,
+        initial=True,
+        label="Spread between scores (0-100) "
+    )
+
+    attainment_priority = forms.IntegerField(
+        required=False,
+        min_value=0,
+        max_value=100,
+        initial=50,
+        label="Priority (0-100) "
+    )
+
+    attribute = forms.ChoiceField(
+        required=False,
+        choices=[("", "None"), ("ambition", "Ambition"), ("schedule", "Schedule")],
+        label="Attribute members should share",
+    )
 
     attribute_priority = forms.IntegerField(
+        required=False,
         min_value=0,
         max_value=100,
-        initial=True,
+        initial=30,
         label="Priority (0-100) "
     )
-
-    
