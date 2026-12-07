@@ -1,4 +1,4 @@
-from typing import Literal
+from typing import Any, override
 
 from django import forms
 from django.contrib.auth.forms import (
@@ -7,8 +7,9 @@ from django.contrib.auth.forms import (
     SetPasswordMixin,
     UserCreationForm,
 )
+from django.db import models
 
-from allocations.models import User
+from allocations.models import ProjectPolicyConfig, User
 
 
 class BootstrapFormMixin:
@@ -91,73 +92,49 @@ class UserUpdateForm(BootstrapFormMixin, forms.ModelForm):
         fields = ["username", "first_name", "last_name", "email", "is_superuser"]
 
 
-class PolicyForm(BootstrapFormMixin, forms.Form):
-    min_size: int = forms.IntegerField(
-        label="Minimum team size",
-        min_value=1,
-        initial=4,
-        help_text="The minimum number of people in each team.",
-    )
+class PolicyForm(forms.ModelForm, BootstrapFormMixin):
+    class Meta:
+        model: models.Model = ProjectPolicyConfig
+        exclude: list[str] = ["project"]
+        labels: dict[str, str] = {
+            "min_team_size": "Minimum team size",
+            "max_team_size": "Maximum team size",
+            "team_size_priority": "Priority (0–100, 0 = disable)",
+            "team_size_hard_condition": "Hard constraint (reject any allocation that cannot fulfill this condition)",
+            "gender_priority": "Priority (0–100, 0 = disabled)",
+            "gender_hard_condition": "Hard constraint (reject any allocation that cannot fulfill this condition)",
+            "ethnicity_diversity_min_categories": "Minimum distinct ethnicities per team",
+            "ethnicity_diversity_priority": "Priority (0–100, 0 = disabled)",
+            "ethnicity_diversity_hard_condition": "Hard constraint (reject any allocation that cannot fulfill this condition)",
+            "prior_attainment_max_spread": "Spread between scores (0-100)",
+            "prior_attainment_priority": "Priority (0–100, 0 = disabled)",
+            "prior_attainment_hard_condition": "Hard constraint (reject any allocation that cannot fulfill this condition)",
+            "ambition_priority": "Priority (0–100, 0 = disabled)",
+            "ambition_hard_condition": "Hard constraint (reject any allocation that cannot fulfill this condition)",
+            "schedule_priority": "Priority (0–100, 0 = disabled)",
+            "schedule_hard_condition": "Hard constraint (reject any allocation that cannot fulfill this condition)",
+        }
+        help_texts: dict[str, str] = {
+            "min_team_size": "The minimum number of people in each team.",
+            "max_team_size": "The maximum number of people in each team.",
+            "team_size_priority": "Set to 0 to disable as a soft preference.",
+            "gender_priority": "Weight for avoiding a solo disclosed gender in a team.",
+            "ethnicity_diversity_min_categories": "Minimum number of distinct disclosed ethnicities per team.",
+            "ethnicity_diversity_priority": "Weight for promoting ethnic diversity per team.",
+            "prior_attainment_max_spread": "Maximum allowed score difference within a team.",
+            "prior_attainment_priority": "Weight for keeping team scores within the spread.",
+            "ambition_priority": "Weight for grouping students with the same ambition level.",
+            "schedule_priority": "Weight for grouping students with the same schedule.",
+        }
 
-    max_size: int = forms.IntegerField(
-        label="Maximum team size",
-        min_value=1,
-        initial=5,
-        help_text="The maximum number of people in each team.",
-    )
-
-    use_gender_policy: bool = forms.BooleanField(
-        required=False, initial=True, label="Use this policy"
-    )
-
-    gender_priority: int = forms.IntegerField(
-        required=False,
-        min_value=0,
-        max_value=100,
-        initial=80,
-        label="Priority (0-100) ",
-    )
-
-    use_ethnicity_policy: bool = forms.BooleanField(
-        required=False, initial=True, label="Use this policy"
-    )
-
-    ethnicity_priority: int = forms.IntegerField(
-        required=False,
-        min_value=0,
-        max_value=100,
-        initial=70,
-        label="Priority (0-100) ",
-    )
-
-    attainment_spread: int = forms.IntegerField(
-        required=False,
-        min_value=0,
-        max_value=100,
-        initial=True,
-        label="Spread between scores (0-100) ",
-    )
-
-    attainment_priority: int = forms.IntegerField(
-        required=False,
-        min_value=0,
-        max_value=100,
-        initial=50,
-        label="Priority (0-100) ",
-    )
-
-    attribute: Literal["", "None", "ambition", "Ambition", "schedule", "Schedule"] = (
-        forms.ChoiceField(
-            required=False,
-            choices=[("", "None"), ("ambition", "Ambition"), ("schedule", "Schedule")],
-            label="Attribute members should share",
-        )
-    )
-
-    attribute_priority: int = forms.IntegerField(
-        required=False,
-        min_value=0,
-        max_value=100,
-        initial=30,
-        label="Priority (0-100) ",
-    )
+    @override
+    def clean(self) -> dict[str, Any]:
+        cleaned_data: dict[str, Any] = super().clean()
+        min_size: int | None = cleaned_data.get("min_team_size")
+        max_size: int | None = cleaned_data.get("max_team_size")
+        if min_size is not None and max_size is not None and min_size > max_size:
+            self.add_error(
+                "max_team_size",
+                "Maximum team size must be greater than or equal to minimum team size.",
+            )
+        return cleaned_data
