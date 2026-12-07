@@ -1,3 +1,5 @@
+from typing import Literal
+
 from django import forms
 from django.contrib.auth.forms import (
     AuthenticationForm,
@@ -90,25 +92,25 @@ class UserUpdateForm(BootstrapFormMixin, forms.ModelForm):
 
 
 class PolicyForm(BootstrapFormMixin, forms.Form):
-    min_size = forms.IntegerField(
+    min_size: int = forms.IntegerField(
         label="Minimum team size",
         min_value=1,
         initial=4,
         help_text="The minimum number of people in each team.",
     )
 
-    max_size = forms.IntegerField(
+    max_size: int = forms.IntegerField(
         label="Maximum team size",
         min_value=1,
         initial=5,
         help_text="The maximum number of people in each team.",
     )
 
-    use_gender_policy = forms.BooleanField(
+    use_gender_policy: bool = forms.BooleanField(
         required=False, initial=True, label="Use this policy"
     )
 
-    gender_priority = forms.IntegerField(
+    gender_priority: int = forms.IntegerField(
         required=False,
         min_value=0,
         max_value=100,
@@ -116,11 +118,11 @@ class PolicyForm(BootstrapFormMixin, forms.Form):
         label="Priority (0-100) ",
     )
 
-    use_ethnicity_policy = forms.BooleanField(
+    use_ethnicity_policy: bool = forms.BooleanField(
         required=False, initial=True, label="Use this policy"
     )
 
-    ethnicity_priority = forms.IntegerField(
+    ethnicity_priority: int = forms.IntegerField(
         required=False,
         min_value=0,
         max_value=100,
@@ -128,7 +130,7 @@ class PolicyForm(BootstrapFormMixin, forms.Form):
         label="Priority (0-100) ",
     )
 
-    attainment_spread = forms.IntegerField(
+    attainment_spread: int = forms.IntegerField(
         required=False,
         min_value=0,
         max_value=100,
@@ -136,7 +138,7 @@ class PolicyForm(BootstrapFormMixin, forms.Form):
         label="Spread between scores (0-100) ",
     )
 
-    attainment_priority = forms.IntegerField(
+    attainment_priority: int = forms.IntegerField(
         required=False,
         min_value=0,
         max_value=100,
@@ -144,13 +146,15 @@ class PolicyForm(BootstrapFormMixin, forms.Form):
         label="Priority (0-100) ",
     )
 
-    attribute = forms.ChoiceField(
-        required=False,
-        choices=[("", "None"), ("ambition", "Ambition"), ("schedule", "Schedule")],
-        label="Attribute members should share",
+    attribute: Literal["", "None", "ambition", "Ambition", "schedule", "Schedule"] = (
+        forms.ChoiceField(
+            required=False,
+            choices=[("", "None"), ("ambition", "Ambition"), ("schedule", "Schedule")],
+            label="Attribute members should share",
+        )
     )
 
-    attribute_priority = forms.IntegerField(
+    attribute_priority: int = forms.IntegerField(
         required=False,
         min_value=0,
         max_value=100,
