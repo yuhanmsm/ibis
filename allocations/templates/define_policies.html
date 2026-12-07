@@ -1,30 +1,32 @@
 {% extends 'base.html' %}
 
 {% block content %}
-  <h1>Define policies</h1>
-  <p>Define the policies for the team allocation.</p>
-  <form method="post">
-    {% csrf_token %}
+<h1>Define Policies</h1>
+<p>Define the policies for the team allocation.</p>
+<form method="post" novalidate>
+	{% csrf_token %}
+	
+	{% if form.non_field_errors %}
+	<div class="alert alert-danger">
+		{% for error in form.non_field_errors %}<div>{{ error }}</div>{% endfor %}
+	</div>
+	{% endif %}
+	
+	{% include 'partials/policy_card.html' with title='Team size' description='Every team must be within these limits. If no allocation can meet them, no allocation is returned.' field_a=form.min_team_size field_b=form.max_team_size field_c=form.team_size_priority hard_field=form.team_size_hard_condition %}
+	
+	{% include 'partials/policy_card.html' with title='Gender representation' description='Avoid a student being the only one of their gender in a team.' field_a=form.gender_priority hard_field=form.gender_hard_condition %}
+	
+	{% include 'partials/policy_card.html' with title='Ethnicity diversity' description='Avoid teams made up entirely of one ethnic group.' field_a=form.ethnicity_diversity_min_categories field_b=form.ethnicity_diversity_priority hard_field=form.ethnicity_diversity_hard_condition %}
+	
+	{% include 'partials/policy_card.html' with title='Prior attainment' description='Prefer teams whose members have similar attainment scores within a spread.' field_a=form.prior_attainment_max_spread field_b=form.prior_attainment_priority hard_field=form.prior_attainment_hard_condition %}
+	
+	{% include 'partials/policy_card.html' with title='Ambition alignment' description='Prefer teams whose members share the same ambition level.' field_a=form.ambition_priority hard_field=form.ambition_hard_condition %}
+	
+	{% include 'partials/policy_card.html' with title='Schedule alignment' description='Prefer teams whose members share the same schedule.' field_a=form.schedule_priority hard_field=form.schedule_hard_condition %}
 
-    {% if form.non_field_errors %}
-      <div class="alert alert-danger">
-        {% for error in form.non_field_errors %}<div>{{ error }}</div>{% endfor %}
-      </div>
-    {% endif %}
-
-    {% include 'partials/policy_card.html' with title='Team size' required=True description='Every team must be within these limits. If no allocation can meet them, no allocation is returned.' field_a=form.min_size field_b=form.max_size %}
-    
-    {% include 'partials/policy_card.html' with title='Gender representation' description='Avoid a student being the only one of their gender in a team.' toggle=form.use_gender_policy field_a=form.gender_priority %}
-    
-    {% include 'partials/policy_card.html' with title='Ethnicity diversity' description='Avoid teams made up entirely of one ethnic group.' toggle=form.use_ethnicity_policy field_a=form.ethnicity_priority %}
-    
-    {% include 'partials/policy_card.html' with title='Prior attainment' description='Prefer teams whose members have similar attainment scores within a spread.' field_a=form.attainment_spread field_b=form.attainment_priority %}
-
-    {% include 'partials/policy_card.html' with title='Matching attribute' description='Prefer teams whose members share the same value of the chosen attribute.' field_a=form.attribute field_b=form.attribute_priority %}
-  
-    <div class="d-flex gap-2">
-      <button type="submit" class="btn btn-primary" style="margin-bottom: 20px">Generate allocation</button>
-    </div>
-
-  </form>
+	<div class="d-flex gap-2 mb-4">
+		<button type="submit" class="btn btn-primary">Generate allocation</button>
+		<a href="{% url 'dashboard' %}" class="btn btn-secondary">Back to Dashboard</a>
+	</div>
+</form>
 {% endblock %}
