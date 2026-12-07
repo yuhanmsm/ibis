@@ -4,9 +4,11 @@ from django.test import SimpleTestCase
 
 from allocations.services.csv_reader import CsvRow, CsvTable, read_csv
 from allocations.services.csv_validation import (
+    MARKS_REQUIRED_COLUMNS,
     InvalidValue,
     ValidationProblem,
     check_columns,
+    check_marks_rows,
     check_rows,
     normalise_column_name,
     parse_ambition,
@@ -17,9 +19,10 @@ from allocations.services.csv_validation import (
     parse_schedule,
 )
 
-SAMPLE_COHORT = (
-    Path(__file__).parent.parent / "fixtures" / "sample_student_cohort_data.csv"
-)
+FIXTURES = Path(__file__).parent.parent / "fixtures"
+SAMPLE_COHORT = FIXTURES / "sample_student_cohort_data.csv"
+SAMPLE_REGISTRATIONS = FIXTURES / "sample_registrations_file.csv"
+SAMPLE_MARKS = FIXTURES / "sample_marks_file.csv"
 
 HEADER = ("first_name", "last_name", "email", "gender", "ethnicity", "c-score")
 
@@ -353,3 +356,118 @@ class CheckAttributeValuesTest(SimpleTestCase):
 
     def test_accepts_valid_additional_attributes(self):
         self.assertEqual(problems_in(row() + ("1: Yes", "0"), header=self.header), [])
+
+
+class SampleRegistrationsAndMarksTest(SimpleTestCase):
+    def test_sample_registrations_file_has_no_problems(self):
+        with SAMPLE_REGISTRATIONS.open("rb") as file:
+            table = read_csv(file)
+        layout, column_problems = check_columns(table.header)
+        self.assertEqual(column_problems + check_rows(table, layout), [])
+
+    def test_sample_marks_file_has_no_problems(self):
+        with SAMPLE_MARKS.open("rb") as file:
+            table = read_csv(file)
+        layout, column_problems = check_columns(table.header, MARKS_REQUIRED_COLUMNS)
+        self.assertEqual(column_problems + check_marks_rows(table, layout), [])
+
+
+class CheckMarksColumnsTest(SimpleTestCase):
+    def test_accepts_email_and_c_score_with_or_without_name(self):
+        for header in (("email", "c-score"), ("name", "email", "c-score")):
+            with self.subTest(header=header):
+                _, problems = check_columns(header, MARKS_REQUIRED_COLUMNS)
+                self.assertEqual(problems, [])
+
+    def test_does_not_require_names(self):
+        _, problems = check_columns(("email", "C_Score"), MARKS_REQUIRED_COLUMNS)
+        self.assertEqual(problems, [])
+
+    def test_reports_missing_c_score_column_by_its_name_in_the_brief(self):
+        _, problems = check_columns(("name", "email"), MARKS_REQUIRED_COLUMNS)
+        self.assertEqual(len(problems), 1)
+        self.assertIn('"c-score" is missing', problems[0].message)
+        self.assertIn("the columns email, c-score", problems[0].message)
+
+    def test_reports_missing_email_column(self):
+        _, problems = check_columns(("name", "c-score"), MARKS_REQUIRED_COLUMNS)
+        self.assertIn('"email" is missing', problems[0].message)
+
+
+MARKS_HEADER = ("name", "email", "c-score")
+
+
+def marks_problems_in(*rows: tuple[str, ...], header: tuple[str, ...] = MARKS_HEADER):
+    table = make_table(*rows, header=header)
+    layout, column_problems = check_columns(table.header, MARKS_REQUIRED_COLUMNS)
+    return column_problems + check_marks_rows(table, layout)
+
+
+class CheckMarksRowsTest(SimpleTestCase):
+    def test_accepts_valid_rows(self):
+        self.assertEqual(
+            marks_problems_in(
+                ("Lovelace, Ada", "ada@example.org", "70"),
+                ("Hopper, Grace", "grace@example.org", "0"),
+            ),
+            [],
+        )
+
+    def test_does_not_check_names(self):
+        self.assertEqual(marks_problems_in(("", "ada@example.org", "70")), [])
+
+    def test_reports_missing_c_score(self):
+        self.assertEqual(
+            marks_problems_in(("Lovelace, Ada", "ada@example.org", "")),
+            [ValidationProblem("This value is missing.", 2, "c-score")],
+        )
+
+    def test_reports_invalid_c_scores(self):
+        for c_score in ("101", "-1", "57.5", "abc"):
+            with self.subTest(c_score=c_score):
+                problems = marks_problems_in(("Ada", "ada@example.org", c_score))
+                self.assertIn("not a valid C-score", problems[0].message)
+                self.assertEqual(problems[0].column, "c-score")
+
+    def test_reports_missing_invalid_and_duplicate_emails(self):
+        problems = marks_problems_in(
+            ("Ada", "", "70"),
+            ("Ada", "ada", "70"),
+            ("Ada", "ada@example.org", "70"),
+            ("Ada", "ADA@example.org", "71"),
+        )
+        self.assertEqual([problem.line_number for problem in problems], [2, 3, 5])
+        self.assertIn("also used on line 4", problems[2].message)
+
+    def test_reports_row_with_wrong_number_of_values(self):
+        problems = marks_problems_in(("Lovelace", "Ada", "ada@example.org", "70"))
+        self.assertEqual(len(problems), 1)
+        self.assertIn("has 4 values, but the file has 3 columns", problems[0].message)
+
+    def test_reports_every_problem_in_a_row(self):
+        problems = marks_problems_in(("Ada", "ada", "x"))
+        self.assertEqual([problem.column for problem in problems], ["email", "c-score"])
+
+    def test_checks_rows_of_file_without_c_score_column(self):
+        problems = marks_problems_in(("Ada", "ada"), header=("name", "email"))
+        self.assertEqual(len(problems), 2)
+        self.assertIn('"c-score" is missing', problems[0].message)
+        self.assertEqual(problems[1].column, "email")
+
+
+class ValidationProblemWithFileTest(SimpleTestCase):
+    def test_describes_problem_with_file_line_and_column(self):
+        problem = ValidationProblem(
+            "This value is missing.", 14, "c-score", "Marks file"
+        )
+        self.assertEqual(
+            str(problem), "Marks file, line 14, c-score: This value is missing."
+        )
+
+    def test_describes_problem_with_file_and_line(self):
+        problem = ValidationProblem("No C-score.", 3, file="Student file")
+        self.assertEqual(str(problem), "Student file, line 3: No C-score.")
+
+    def test_describes_problem_with_whole_file(self):
+        problem = ValidationProblem("The file is empty.", file="Marks file")
+        self.assertEqual(str(problem), "Marks file: The file is empty.")

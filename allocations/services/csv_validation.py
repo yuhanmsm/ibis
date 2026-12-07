@@ -23,6 +23,12 @@ AMBITION = "ambition"
 SCHEDULE = "schedule"
 
 REQUIRED_COLUMNS = (FIRST_NAME, LAST_NAME, EMAIL)
+#The columns every student file needs.
+
+MARKS_REQUIRED_COLUMNS = (EMAIL, C_SCORE)
+# The columns every marks file needs. Its name column, if any, is not used.
+
+_COLUMN_NAMES_IN_BRIEF = {C_SCORE: "c-score"}
 
 GENDER_LABELS: dict[int, tuple[str, ...]] = {
     0: ("Not provided",),
@@ -57,14 +63,19 @@ class ValidationProblem:
     problem concerns the file as a whole
     :param column: The column with the problem, or None when it concerns a
     whole row or the file as a whole
+    :param file: The file with the problem, such as "Marks file", or None when
+    only one file was uploaded
     """
 
     message: str
     line_number: int | None = None
     column: str | None = None
+    file: str | None = None
 
     def __str__(self) -> str:
-        location = [] if self.line_number is None else [f"Line {self.line_number}"]
+        location = [] if self.file is None else [self.file]
+        if self.line_number is not None:
+            location.append(f"{'line' if location else 'Line'} {self.line_number}")
         if self.column is not None:
             location.append(self.column)
         return f"{', '.join(location)}: {self.message}" if location else self.message
@@ -112,13 +123,15 @@ def normalise_column_name(name: str) -> str:
 
 
 def check_columns(
-    header: tuple[str, ...],
+    header: tuple[str, ...], required: tuple[str, ...] = REQUIRED_COLUMNS
 ) -> tuple[ColumnLayout, list[ValidationProblem]]:
     """Find the columns of a cohort file and check that the required ones exist
 
     Columns other than the known ones are allowed, as the brief requires.
 
     :param header: The column names in the first row of the file
+    :param required: The columns the file needs: REQUIRED_COLUMNS for a student
+    file, or MARKS_REQUIRED_COLUMNS for a marks file
     :returns: Where each column is found, and any problems with the columns
     """
     positions: dict[str, int] = {}
@@ -140,12 +153,13 @@ def check_columns(
         positions[column] = position
         names[column] = name
 
-    for column in REQUIRED_COLUMNS:
+    required_names = [_COLUMN_NAMES_IN_BRIEF.get(column, column) for column in required]
+    for column, name in zip(required, required_names):
         if column not in positions:
             problems.append(
                 ValidationProblem(
-                    f'The required column "{column}" is missing. Every file needs '
-                    f"the columns {', '.join(REQUIRED_COLUMNS)}."
+                    f'The required column "{name}" is missing. This file needs '
+                    f"the columns {', '.join(required_names)}."
                 )
             )
 
@@ -169,15 +183,8 @@ def check_rows(table: CsvTable, layout: ColumnLayout) -> list[ValidationProblem]
     first_line_of_email: dict[str, int] = {}
 
     for row in table.rows:
-        if len(row.cells) != len(table.header):
-            problems.append(
-                ValidationProblem(
-                    f"This row has {len(row.cells)} values, but the file has "
-                    f"{len(table.header)} columns. Check for a missing or extra "
-                    "comma.",
-                    row.line_number,
-                )
-            )
+        if not has_one_value_per_column(row, table):
+            problems.append(_wrong_length_problem(row, table))
             continue
 
         problems.extend(_check_names(row, layout))
@@ -185,6 +192,37 @@ def check_rows(table: CsvTable, layout: ColumnLayout) -> list[ValidationProblem]
         problems.extend(_check_values(row, layout))
 
     return problems
+
+
+def check_marks_rows(table: CsvTable, layout: ColumnLayout) -> list[ValidationProblem]:
+    """Check the values in every row of a marks file
+
+    Checks that emails are present, valid and unique, and that every row has a
+    C-score: unlike in a student file, a blank C-score is a problem, as giving
+    C-scores is the purpose of a marks file. Other columns are not checked.
+
+    :param table: The contents of the file
+    :param layout: Where each column is found, from check_columns
+    :returns: The problems found, in the order of the rows
+    """
+    problems: list[ValidationProblem] = []
+    first_line_of_email: dict[str, int] = {}
+
+    for row in table.rows:
+        if not has_one_value_per_column(row, table):
+            problems.append(_wrong_length_problem(row, table))
+            continue
+
+        problems.extend(_check_email(row, layout, first_line_of_email))
+        if layout.has(C_SCORE):
+            problems.extend(_check_required_c_score(row, layout))
+
+    return problems
+
+
+def has_one_value_per_column(row: CsvRow, table: CsvTable) -> bool:
+    """Whether a row's values can be matched safely to the columns of its file"""
+    return len(row.cells) == len(table.header)
 
 
 def parse_gender(text: str) -> int:
@@ -256,6 +294,28 @@ def parse_ambition(text: str) -> int | None:
 def parse_schedule(text: str) -> int | None:
     """Read a schedule value such as "1: Yes"; see parse_attribute_code"""
     return parse_attribute_code(text, "schedule")
+
+
+def _wrong_length_problem(row: CsvRow, table: CsvTable) -> ValidationProblem:
+    return ValidationProblem(
+        f"This row has {len(row.cells)} values, but the file has "
+        f"{len(table.header)} columns. Check for a missing or extra comma.",
+        row.line_number,
+    )
+
+
+def _check_required_c_score(
+    row: CsvRow, layout: ColumnLayout
+) -> list[ValidationProblem]:
+    column = layout.names[C_SCORE]
+    text = layout.value(row, C_SCORE)
+    if not text:
+        return [ValidationProblem("This value is missing.", row.line_number, column)]
+    try:
+        parse_c_score(text)
+    except InvalidValue as error:
+        return [ValidationProblem(str(error), row.line_number, column)]
+    return []
 
 
 def _check_names(row: CsvRow, layout: ColumnLayout) -> list[ValidationProblem]:
