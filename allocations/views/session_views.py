@@ -29,6 +29,7 @@ def log_in(request):
     return render(request, 'log_in.html', {'form': form})
 
 
+@login_required
 def define_policies(request):
     form = PolicyForm()
     return render(request, 'define_policies.html', {"form": form})
