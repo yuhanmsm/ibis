@@ -3,4 +3,15 @@
 {% block content %}
   <h1>Define policies</h1>
   <p>Define the policies for the team allocation.</p>
+  <form method="post">
+    {% csrf_token %}
+
+    {# Required: team size #}
+    <div class="card mb-3">
+        <div class="card-header">Team size <span class="badge text-bg-secondary">Required</span></div>
+        <div class="card-body">
+            <p class="text-muted small">Every team must be within these limits. If no allocation can meet them, no allocation is returned.</p>
+        </div>
+    </div>
+  </form>
 {% endblock %}
