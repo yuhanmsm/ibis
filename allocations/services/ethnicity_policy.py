@@ -41,7 +41,7 @@ class EthnicityDiversityPolicy(AllocationPolicy):
         min_ethnicities_required = min(self.min_categories, len(disclosed_ethnicities))
         num_distinct_ethnicities = len(Counter(disclosed_ethnicities))
         if num_distinct_ethnicities >= min_ethnicities_required:
-            return PolicyEvaluation(1.0, None)
+            return PolicyEvaluation(1.0, [])
         return PolicyEvaluation(num_distinct_ethnicities/min_ethnicities_required, [PolicyViolation(
             f"{team.name} has {num_distinct_ethnicities} disclosed ethnicities among {len(disclosed_ethnicities)} disclosed students (wanted at least {min_ethnicities_required})."
         )])
