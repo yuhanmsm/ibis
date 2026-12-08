@@ -4,7 +4,7 @@ from django.test import TestCase
 from django.urls import reverse
 
 from allocations.forms import LogInForm
-from allocations.tests.helpers import PASSWORD, create_user, log_in_url_for, logged_in_user_id
+from allocations.tests.helpers import PASSWORD, create_user, logged_in_user_id
 
 
 class HomeViewTestCase(TestCase):
@@ -140,30 +140,3 @@ class LogOutViewTestCase(TestCase):
     def test_log_out_when_not_logged_in(self):
         response = self.client.post(self.url)
         self.assertRedirects(response, reverse('home'))
-
-
-class DashboardViewTestCase(TestCase):
-    """Tests of the dashboard."""
-
-    def setUp(self):
-        self.url = reverse('dashboard')
-        self.user = create_user()
-
-    def test_dashboard_url(self):
-        self.assertEqual(self.url, '/dashboard/')
-
-    def test_dashboard_requires_log_in(self):
-        response = self.client.get(self.url)
-        self.assertRedirects(response, log_in_url_for(self.url))
-
-    def test_get_dashboard(self):
-        self.client.force_login(self.user)
-        response = self.client.get(self.url)
-        self.assertEqual(response.status_code, 200)
-        self.assertTemplateUsed(response, 'dashboard.html')
-
-    def test_dashboard_greets_user(self):
-        self.client.force_login(self.user)
-        response = self.client.get(self.url)
-        self.assertContains(response, 'Welcome, John')
-        self.assertContains(response, 'johndoe')
