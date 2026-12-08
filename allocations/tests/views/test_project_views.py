@@ -45,22 +45,30 @@ class DashboardViewTestCase(TestCase):
         self.user = create_user()
         self.url = reverse("dashboard")
 
-    def add_project(self, name, owner=None, students=0, teams=0, days_ago=0):
-        # Create a project with the given number of students and teams
+    def add_project(
+        self, name, owner=None, students=0, teams=0, unassigned=0, days_ago=0
+    ):
+        # Create a project with the given number of students and teams. If it
+        # has teams, students are shared between them, except for the last
+        # `unassigned` students, who are left out of every team
         project = Project.objects.create(name=name, owner=owner or self.user)
         Project.objects.filter(id=project.id).update(
             created_at=timezone.now() - timedelta(days=days_ago)
         )
         project.refresh_from_db()
+        team_list = [
+            Team.objects.create(project=project, name=f"Team {number + 1}")
+            for number in range(teams)
+        ]
         for number in range(students):
+            in_a_team = team_list and number < students - unassigned
             Student.objects.create(
                 project=project,
+                team=team_list[number % teams] if in_a_team else None,
                 first_name="Student",
                 last_name=str(number),
                 email=f"student{number}@example.org",
             )
-        for number in range(teams):
-            Team.objects.create(project=project, name=f"Team {number + 1}")
         return project
 
     def get_dashboard(self):
@@ -139,6 +147,20 @@ class DashboardViewTestCase(TestCase):
         response = self.get_dashboard()
         self.assertContains(response, "Not allocated yet")
 
+    def test_project_with_a_student_outside_the_teams_is_incomplete(self):
+        self.add_project("SEG", students=3, teams=1, unassigned=1)
+        response = self.get_dashboard()
+        self.assertContains(response, "Incomplete allocation")
+        # "Allocated" only appears with a capital A when a project is allocated
+        self.assertNotContains(response, "Allocated")
+
+    def test_counts_students_outside_the_teams(self):
+        self.add_project("SEG", students=5, teams=2, unassigned=2)
+        project = self.get_dashboard().context["projects"][0]
+        self.assertEqual(project.student_count, 5)
+        self.assertEqual(project.team_count, 2)
+        self.assertEqual(project.unassigned_count, 2)
+
     def test_links_to_each_projects_policies(self):
         first = self.add_project("First")
         second = self.add_project("Second")
@@ -147,14 +169,16 @@ class DashboardViewTestCase(TestCase):
             url = reverse("policies", kwargs={"project_id": project.id})
             self.assertContains(response, f'href="{url}"')
 
-    def test_links_to_export_only_for_allocated_projects(self):
+    def test_links_to_export_only_for_fully_allocated_projects(self):
         allocated = self.add_project("Allocated", students=3, teams=1)
         unallocated = self.add_project("Unallocated", students=3)
+        incomplete = self.add_project("Incomplete", students=3, teams=1, unassigned=1)
         response = self.get_dashboard()
         url = reverse("project_export", kwargs={"project_id": allocated.id})
         self.assertContains(response, f'href="{url}"')
-        url = reverse("project_export", kwargs={"project_id": unallocated.id})
-        self.assertNotContains(response, f'href="{url}"')
+        for project in (unallocated, incomplete):
+            url = reverse("project_export", kwargs={"project_id": project.id})
+            self.assertNotContains(response, f'href="{url}"')
 
 
 class ProjectCreateViewTestCase(TestCase):

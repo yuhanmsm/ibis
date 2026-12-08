@@ -4,7 +4,7 @@ from uploaded CSV files, and exporting its allocation as a CSV file."""
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.db import transaction
-from django.db.models import Count
+from django.db.models import Count, Q
 from django.http import HttpResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.utils.http import content_disposition_header
@@ -21,12 +21,15 @@ def dashboard(request):
     """Show the page users see after logging in: a menu of their own projects.
 
     Projects are listed newest first, each with its number of students and
-    whether it has been allocated to teams yet.
+    whether every student has been allocated to a team yet.
     """
     projects = request.user.projects.annotate(
         # distinct, as counting both students and teams joins both tables
         student_count=Count("students", distinct=True),
         team_count=Count("teams", distinct=True),
+        unassigned_count=Count(
+            "students", filter=Q(students__team=None), distinct=True
+        ),
     ).order_by("-created_at", "-id")
     return render(request, "dashboard.html", {"projects": projects})
 
