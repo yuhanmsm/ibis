@@ -9,7 +9,7 @@ from django.contrib.auth.forms import (
 )
 from django.db import models
 
-from allocations.models import ProjectPolicyConfig, User
+from allocations.models import Project, ProjectPolicyConfig, User
 
 
 class BootstrapFormMixin:
@@ -138,3 +138,46 @@ class PolicyForm(forms.ModelForm, BootstrapFormMixin):
                 "Maximum team size must be greater than or equal to minimum team size.",
             )
         return cleaned_data
+
+
+class ProjectCreateForm(BootstrapFormMixin, forms.ModelForm):
+    """Form to create a project from a student file and, optionally, a marks file.
+
+    The form only checks that the files are CSV files. Their contents are
+    checked by the importer, which reports every problem it finds.
+    """
+
+    student_file = forms.FileField(
+        label="Student file",
+        help_text="One row per student, with their names, email and details.",
+        widget=forms.FileInput(attrs={"accept": ".csv"}),
+    )
+    marks_file = forms.FileField(
+        label="Marks file",
+        required=False,
+        help_text="Only needed if the student file has no c-score column.",
+        widget=forms.FileInput(attrs={"accept": ".csv"}),
+    )
+
+    class Meta:
+        model = Project
+        fields = ["name"]
+        labels = {"name": "Project name"}
+
+    def clean_student_file(self):
+        return _require_csv_file(self.cleaned_data["student_file"])
+
+    def clean_marks_file(self):
+        marks_file = self.cleaned_data.get("marks_file")
+        if marks_file is None:
+            return None
+        return _require_csv_file(marks_file)
+
+
+def _require_csv_file(uploaded_file):
+    # Reject files whose name does not end in .csv, in any letter case
+    if not uploaded_file.name.lower().endswith(".csv"):
+        raise forms.ValidationError(
+            f'"{uploaded_file.name}" is not a CSV file. Choose a file ending in .csv.'
+        )
+    return uploaded_file
