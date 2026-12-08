@@ -1,13 +1,30 @@
-"""Views for creating projects from uploaded CSV files."""
+"""Views for a user's projects: the menu of projects, and creating a project
+from uploaded CSV files."""
 
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.db import transaction
+from django.db.models import Count
 from django.shortcuts import redirect, render
 
 from allocations.forms import ProjectCreateForm
 from allocations.models import Project
 from allocations.services.csv_import import CohortImport, read_cohort, save_cohort
+
+
+@login_required
+def dashboard(request):
+    """Show the page users see after logging in: a menu of their own projects.
+
+    Projects are listed newest first, each with its number of students and
+    whether it has been allocated to teams yet.
+    """
+    projects = request.user.projects.annotate(
+        # distinct, as counting both students and teams joins both tables
+        student_count=Count("students", distinct=True),
+        team_count=Count("teams", distinct=True),
+    ).order_by("-created_at", "-id")
+    return render(request, "dashboard.html", {"projects": projects})
 
 
 @login_required

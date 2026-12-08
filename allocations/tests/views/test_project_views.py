@@ -1,13 +1,15 @@
 """Tests of the views in allocations/views/project_views.py."""
 
+from datetime import timedelta
 from pathlib import Path
 
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.test import TestCase
 from django.urls import reverse
+from django.utils import timezone
 from django.utils.html import escape
 
-from allocations.models import Project, Student
+from allocations.models import Project, Student, Team
 from allocations.tests.helpers import (
     PASSWORD,
     create_user,
@@ -34,6 +36,116 @@ def upload(text: str, name: str = "students.csv") -> SimpleUploadedFile:
 def fixture(file_name: str) -> SimpleUploadedFile:
     # Upload one of the sample files supplied with the assignment
     return SimpleUploadedFile(file_name, (FIXTURES / file_name).read_bytes(), "text/csv")
+
+
+class DashboardViewTestCase(TestCase):
+    """Tests of the dashboard, which shows the menu of the user's projects."""
+
+    def setUp(self):
+        self.user = create_user()
+        self.url = reverse("dashboard")
+
+    def add_project(self, name, owner=None, students=0, teams=0, days_ago=0):
+        # Create a project with the given number of students and teams
+        project = Project.objects.create(name=name, owner=owner or self.user)
+        Project.objects.filter(id=project.id).update(
+            created_at=timezone.now() - timedelta(days=days_ago)
+        )
+        project.refresh_from_db()
+        for number in range(students):
+            Student.objects.create(
+                project=project,
+                first_name="Student",
+                last_name=str(number),
+                email=f"student{number}@example.org",
+            )
+        for number in range(teams):
+            Team.objects.create(project=project, name=f"Team {number + 1}")
+        return project
+
+    def get_dashboard(self):
+        self.client.force_login(self.user)
+        return self.client.get(self.url)
+
+    def test_dashboard_url(self):
+        self.assertEqual(self.url, "/dashboard/")
+
+    def test_dashboard_requires_log_in(self):
+        response = self.client.get(self.url)
+        self.assertRedirects(response, log_in_url_for(self.url))
+
+    def test_get_dashboard(self):
+        response = self.get_dashboard()
+        self.assertEqual(response.status_code, 200)
+        self.assertTemplateUsed(response, "dashboard.html")
+
+    def test_dashboard_greets_user(self):
+        response = self.get_dashboard()
+        self.assertContains(response, "Welcome, John")
+        self.assertContains(response, "johndoe")
+
+    def test_links_to_new_project_page(self):
+        response = self.get_dashboard()
+        self.assertContains(response, f'href="{reverse("project_create")}"')
+
+    def test_shows_message_when_user_has_no_projects(self):
+        self.add_project("Someone else's", owner=create_user("janedoe"))
+        response = self.get_dashboard()
+        self.assertContains(response, "You have no projects yet.")
+        self.assertNotContains(response, "<table")
+
+    def test_shows_only_the_users_own_projects(self):
+        self.add_project("Mine")
+        self.add_project("Theirs", owner=create_user("janedoe"))
+        response = self.get_dashboard()
+        self.assertEqual(
+            [project.name for project in response.context["projects"]], ["Mine"]
+        )
+        self.assertContains(response, "Mine")
+        self.assertNotContains(response, "Theirs")
+
+    def test_lists_newest_projects_first(self):
+        self.add_project("Middle", days_ago=5)
+        self.add_project("Newest", days_ago=0)
+        self.add_project("Oldest", days_ago=10)
+        response = self.get_dashboard()
+        self.assertEqual(
+            [project.name for project in response.context["projects"]],
+            ["Newest", "Middle", "Oldest"],
+        )
+
+    def test_shows_creation_date(self):
+        project = self.add_project("SEG")
+        response = self.get_dashboard()
+        created = project.created_at
+        self.assertContains(response, f"{created.day} {created:%b %Y}")
+
+    def test_counts_students_without_counting_teams_twice(self):
+        # Counting students and teams together joins both, which could
+        # multiply the counts if they were not counted distinctly
+        self.add_project("SEG", students=3, teams=2)
+        project = self.get_dashboard().context["projects"][0]
+        self.assertEqual(project.student_count, 3)
+        self.assertEqual(project.team_count, 2)
+
+    def test_project_with_teams_is_allocated(self):
+        self.add_project("SEG", students=3, teams=1)
+        response = self.get_dashboard()
+        self.assertContains(response, "Allocated")
+        self.assertNotContains(response, "Not allocated yet")
+
+    def test_project_without_teams_is_not_allocated_yet(self):
+        self.add_project("SEG", students=3)
+        response = self.get_dashboard()
+        self.assertContains(response, "Not allocated yet")
+
+    def test_links_to_each_projects_policies(self):
+        first = self.add_project("First")
+        second = self.add_project("Second")
+        response = self.get_dashboard()
+        for project in (first, second):
+            url = reverse("policies", kwargs={"project_id": project.id})
+            self.assertContains(response, f'href="{url}"')
 
 
 class ProjectCreateViewTestCase(TestCase):
