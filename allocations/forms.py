@@ -99,7 +99,7 @@ class PolicyForm(forms.ModelForm, BootstrapFormMixin):
         labels: dict[str, str] = {
             "min_team_size": "Minimum team size",
             "max_team_size": "Maximum team size",
-            "team_size_priority": "Priority (0–100, 0 = disable)",
+            "team_size_priority": "Priority (0–100, 0 = disabled)",
             "team_size_hard_condition": "Hard constraint (reject any allocation that cannot fulfill this condition)",
             "gender_priority": "Priority (0–100, 0 = disabled)",
             "gender_hard_condition": "Hard constraint (reject any allocation that cannot fulfill this condition)",
