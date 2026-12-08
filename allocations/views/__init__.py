@@ -5,6 +5,7 @@ other code can keep using them as views.home, views.user_list, and so on.
 """
 
 from .policy_views import define_policies
+from .project_views import project_create
 from .session_views import dashboard, home, log_in, log_out
 from .user_management_views import (
     password,
