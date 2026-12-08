@@ -147,6 +147,15 @@ class DashboardViewTestCase(TestCase):
             url = reverse("policies", kwargs={"project_id": project.id})
             self.assertContains(response, f'href="{url}"')
 
+    def test_links_to_export_only_for_allocated_projects(self):
+        allocated = self.add_project("Allocated", students=3, teams=1)
+        unallocated = self.add_project("Unallocated", students=3)
+        response = self.get_dashboard()
+        url = reverse("project_export", kwargs={"project_id": allocated.id})
+        self.assertContains(response, f'href="{url}"')
+        url = reverse("project_export", kwargs={"project_id": unallocated.id})
+        self.assertNotContains(response, f'href="{url}"')
+
 
 class ProjectCreateViewTestCase(TestCase):
     """Tests of the view that creates a project from CSV files."""
@@ -310,3 +319,104 @@ class ProjectCreateViewTestCase(TestCase):
         students = Project.objects.get().students
         self.assertEqual(students.count(), 300)
         self.assertFalse(students.filter(c_score=None).exists())
+
+
+class ProjectExportViewTestCase(TestCase):
+    """Tests of the view that downloads a project's allocation as a CSV file."""
+
+    def setUp(self):
+        self.user = create_user()
+        self.project = Project.objects.create(name="SEG 2026", owner=self.user)
+        self.url = reverse("project_export", kwargs={"project_id": self.project.id})
+        self.team_1 = Team.objects.create(project=self.project, name="Team 1")
+        self.team_2 = Team.objects.create(project=self.project, name="Team 2")
+        self.ada = self.add_student("Ada", "Lovelace", self.team_2)
+        self.grace = self.add_student("Grace", "Hopper", self.team_1)
+
+    def add_student(self, first_name, last_name, team):
+        return Student.objects.create(
+            project=self.project,
+            team=team,
+            first_name=first_name,
+            last_name=last_name,
+            email=f"{first_name.lower()}@example.org",
+        )
+
+    def get_export(self, **kwargs):
+        self.client.force_login(self.user)
+        return self.client.get(self.url, **kwargs)
+
+    def test_export_url(self):
+        self.assertEqual(self.url, f"/dashboard/{self.project.id}/export/")
+
+    def test_export_requires_log_in(self):
+        response = self.client.get(self.url)
+        self.assertRedirects(response, log_in_url_for(self.url))
+
+    def test_downloads_csv_file(self):
+        response = self.get_export()
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response["Content-Type"], "text/csv; charset=utf-8")
+        self.assertEqual(
+            response["Content-Disposition"],
+            'attachment; filename="seg-2026-allocation.csv"',
+        )
+
+    def test_file_lists_every_student_with_their_team(self):
+        response = self.get_export()
+        self.assertEqual(
+            response.content.decode("utf-8"),
+            "first_name,last_name,email,team\r\n"
+            "Grace,Hopper,grace@example.org,Team 1\r\n"
+            "Ada,Lovelace,ada@example.org,Team 2\r\n",
+        )
+
+    def test_file_does_not_start_with_byte_order_mark(self):
+        # Matches the sample output, which has no byte order mark
+        response = self.get_export()
+        self.assertTrue(response.content.startswith(b"first_name,"))
+
+    def test_file_name_falls_back_to_project_id(self):
+        self.project.name = "!!!"
+        self.project.save()
+        response = self.get_export()
+        self.assertEqual(
+            response["Content-Disposition"],
+            f'attachment; filename="project-{self.project.id}-allocation.csv"',
+        )
+
+    def test_other_users_project_is_not_found(self):
+        self.client.force_login(create_user("janedoe"))
+        response = self.client.get(self.url)
+        self.assertEqual(response.status_code, 404)
+
+    def test_missing_project_is_not_found(self):
+        self.client.force_login(self.user)
+        url = reverse("project_export", kwargs={"project_id": self.project.id + 1})
+        response = self.client.get(url)
+        self.assertEqual(response.status_code, 404)
+
+    def test_project_without_teams_is_refused(self):
+        self.project.teams.all().delete()
+        response = self.get_export(follow=True)
+        self.assertRedirects(response, reverse("dashboard"))
+        self.assertEqual(
+            messages_in(response),
+            ["SEG 2026 can't be exported yet: every student must be in a team."],
+        )
+
+    def test_project_without_students_or_teams_is_refused(self):
+        # Not possible through the upload page, but there is nothing to export
+        self.project.students.all().delete()
+        self.project.teams.all().delete()
+        response = self.get_export(follow=True)
+        self.assertRedirects(response, reverse("dashboard"))
+
+    def test_project_with_a_student_outside_the_teams_is_refused(self):
+        self.add_student("Alan", "Turing", None)
+        response = self.get_export(follow=True)
+        self.assertRedirects(response, reverse("dashboard"))
+        self.assertEqual(
+            messages_in(response),
+            ["SEG 2026 can't be exported yet: every student must be in a team."],
+        )

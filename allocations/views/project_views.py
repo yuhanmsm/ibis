@@ -1,14 +1,18 @@
-"""Views for a user's projects: the menu of projects, and creating a project
-from uploaded CSV files."""
+"""Views for a user's projects: the menu of projects, creating a project
+from uploaded CSV files, and exporting its allocation as a CSV file."""
 
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.db import transaction
 from django.db.models import Count
-from django.shortcuts import redirect, render
+from django.http import HttpResponse
+from django.shortcuts import get_object_or_404, redirect, render
+from django.utils.http import content_disposition_header
+from django.utils.text import slugify
 
 from allocations.forms import ProjectCreateForm
 from allocations.models import Project
+from allocations.services.csv_export import write_allocation_csv
 from allocations.services.csv_import import CohortImport, read_cohort, save_cohort
 
 
@@ -61,6 +65,33 @@ def project_create(request):
     )
 
 
+@login_required
+def project_export(request, project_id):
+    """Download the allocation of one of the user's projects as a CSV file.
+
+    The file lists every student with their team, as in the sample output. A
+    project can only be exported once every student is in a team; otherwise
+    the user is sent back to the dashboard with an error.
+    """
+    project = get_object_or_404(Project, id=project_id, owner=request.user)
+    if not _is_fully_allocated(project):
+        messages.error(
+            request,
+            f"{project.name} can't be exported yet: every student must be in a team.",
+        )
+        return redirect("dashboard")
+    response = HttpResponse(
+        content_type="text/csv; charset=utf-8",
+        headers={
+            "Content-Disposition": content_disposition_header(
+                as_attachment=True, filename=_export_file_name(project)
+            )
+        },
+    )
+    write_allocation_csv(project, response)
+    return response
+
+
 def _save_project(form, owner, cohort: CohortImport) -> Project:
     # Save the project and its students together, so neither exists without the other
     with transaction.atomic():
@@ -78,3 +109,14 @@ def _report_import(request, project: Project, cohort: CohortImport) -> None:
     messages.success(request, f"{count} {students} imported into {project.name}.")
     for notice in cohort.notices:
         messages.warning(request, notice)
+
+
+def _is_fully_allocated(project: Project) -> bool:
+    # A project can be exported once it has teams and no student is left out of them
+    return project.teams.exists() and not project.students.filter(team=None).exists()
+
+
+def _export_file_name(project: Project) -> str:
+    # Name the file after the project, or after its id if the name has no letters or digits
+    name = slugify(project.name) or f"project-{project.id}"
+    return f"{name}-allocation.csv"
