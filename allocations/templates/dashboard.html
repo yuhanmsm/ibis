@@ -35,6 +35,9 @@
             </td>
             <td class="text-end text-nowrap">
               <a class="btn btn-sm btn-outline-secondary" href="{% url 'policies' project.id %}">Policies</a>
+              {% if project.team_count %}
+                <a class="btn btn-sm btn-outline-secondary" href="{% url 'project_export' project.id %}">Export CSV</a>
+              {% endif %}
             </td>
           </tr>
         {% endfor %}

@@ -16,6 +16,11 @@ urlpatterns = [
         policy_views.define_policies,
         name="policies",
     ),
+    path(
+        "dashboard/<int:project_id>/export/",
+        views.project_export,
+        name="project_export",
+    ),
     path("profile/", views.profile, name="profile"),
     path("password/", views.password, name="password"),
     path("users/", views.user_list, name="user_list"),
