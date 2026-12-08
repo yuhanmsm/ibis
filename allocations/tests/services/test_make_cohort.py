@@ -1,11 +1,9 @@
-
 from django.test import SimpleTestCase
 
 from allocations.tests.services.helpers import make_cohort
 
 class MakeCohortTests(SimpleTestCase):
     def test_creates_requested_number_of_students(self):
-
         students = make_cohort(300, seed=42)
         self.assertEqual(len(students), 300)
 

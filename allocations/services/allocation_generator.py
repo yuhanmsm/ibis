@@ -100,7 +100,7 @@ def evaluate(teams: list[TeamData], policies: list[AllocationPolicy]) -> Evaluat
 
         if policy.hard_condition:
             if not evaluation.satisfied:                          # (a)
-                hard_violations += 1
+                hard_violations += len(evaluation.violations)
         else:
             weighted_total += evaluation.score * policy.priority  # (b)
             total_priority += policy.priority

@@ -93,7 +93,6 @@ class ImprovePerformanceTests(SimpleTestCase):
             for team in improved_teams
             for student in team.members
         ]
-
         self.assertEqual(len(allocated_students), 300)
         self.assertEqual(len(set(allocated_students)), 300)
 

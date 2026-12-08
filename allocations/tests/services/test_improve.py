@@ -93,6 +93,7 @@ class ImproveTests(SimpleTestCase):
             for team in result
         ]
         self.assertEqual(improved_sizes, original_sizes)
+
     def test_original_teams_are_not_modified(self):
         original_teams = self.get_team_emails(self.teams)
         improve(
@@ -131,6 +132,7 @@ class ImproveTests(SimpleTestCase):
                 final_evaluation.soft_score,
                 initial_evaluation.soft_score
             )
+            
     def test_improve_returns_copy_of_teams(self):
         result = improve(
             self.teams,

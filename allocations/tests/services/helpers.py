@@ -1,4 +1,3 @@
-
 import random
 
 from allocations.services.allocation_data import StudentData
@@ -23,12 +22,10 @@ def make_cohort(number_of_students: int, seed: int) -> list[StudentData]:
         raise ValueError("Number of students cannot be negative.")
 
     rng = random.Random(seed)
-
     first_names = [
         "John", "Sarah", "David", "Emma",
         "James", "Olivia", "Daniel", "Sophie"
     ]
-
     last_names = [
         "Smith", "Jones", "Brown", "Taylor",
         "Wilson", "Davies", "Evans", "Thomas"
