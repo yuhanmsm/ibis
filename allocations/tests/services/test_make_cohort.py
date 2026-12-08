@@ -68,7 +68,6 @@ class MakeCohortTests(SimpleTestCase):
 
     
     def test_additional_attributes_are_valid(self):
-
         students = make_cohort(300, seed=42)
 
         for student in students:
@@ -76,7 +75,6 @@ class MakeCohortTests(SimpleTestCase):
             self.assertIn(student.schedule, [1, 2, 3])
 
     def test_additional_attributes_contain_mixed_values(self):
-
         students = make_cohort(300, seed=42)
 
         ambitions = {student.ambition for student in students}

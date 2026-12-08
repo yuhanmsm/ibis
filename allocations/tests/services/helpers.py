@@ -64,7 +64,7 @@ def make_cohort(number_of_students: int, seed: int) -> list[StudentData]:
 
             c_score=rng.randint(0, 100),
 
-            # New additional attributes.
+            # Additional attributes.
             ambition=rng.choice([1, 2, 3]),
             schedule=rng.choice([1, 2, 3])
         )
