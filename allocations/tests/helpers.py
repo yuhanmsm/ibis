@@ -50,6 +50,8 @@ def make_student(
     gender: int = 0,
     ethnicity: int = 0,
     c_score: int | None = 70,
+    ambition: int | None = 0,
+    schedule: int | None = 0,
 ) -> StudentData:
     """Create a StudentData instance with defaults for unit tests."""
     return StudentData(
@@ -59,6 +61,8 @@ def make_student(
         gender=gender,
         ethnicity=ethnicity,
         c_score=c_score,
+        ambition=ambition,
+        schedule=schedule
     )
 
 
@@ -68,13 +72,15 @@ def make_team(
         c_scores: tuple[int | None, ...] | None = None,
         genders: tuple[int, ...] | None = None,
         ethnicities: tuple[int, ...] | None = None, 
-        size: int | None = None
+        size: int | None = None,
+        ambitions: tuple[int, ...] | None = None,
+        schedules: tuple[int, ...] | None = None, 
     ) -> TeamData:
 
     """Create a TeamData populated with students having the given c-scores, genders and/or ethnicities."""
 
     num_students = (size if size is not None else 
-                    max((len(values) for values in (c_scores, genders, ethnicities) if values is not None), default=0))
+                    max((len(values) for values in (c_scores, genders, ethnicities, ambitions, schedules) if values is not None), default=0))
 
     members = [
         make_student(
@@ -82,6 +88,8 @@ def make_team(
             c_score=c_scores[i - 1] if c_scores and i <= len(c_scores) else None,
             gender=genders[i - 1] if genders and i <= len(genders) else None,
             ethnicity=ethnicities[i - 1] if ethnicities and i <= len(ethnicities) else None,
+            ambition=ambitions[i - 1] if ambitions and i <= len(ambitions) else None,
+            schedule=schedules[i - 1] if schedules and i <= len(schedules) else None,
         )
         for i in range(1, num_students + 1)
     ]
