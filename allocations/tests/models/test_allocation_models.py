@@ -1,6 +1,7 @@
 from django.core.exceptions import ValidationError
 from django.db import IntegrityError
 from django.test import TestCase
+from django.utils import timezone
 
 from allocations.models import Project, ProjectPolicyConfig, Student, Team, User
 from allocations.services.additional_attributes_policy import AdditionalAttributesPolicy
@@ -44,6 +45,20 @@ class ProjectModelTestCase(TestCase):
 
     def test_str_returns_project_name(self):
         self.assertEqual(str(self.project), "Ibis")
+
+    def test_created_at_is_set_when_project_is_created(self):
+        before = timezone.now()
+        project = Project.objects.create(name="New", owner=self.owner)
+        after = timezone.now()
+        self.assertLessEqual(before, project.created_at)
+        self.assertLessEqual(project.created_at, after)
+
+    def test_created_at_does_not_change_when_project_is_saved_again(self):
+        created_at = self.project.created_at
+        self.project.name = "Renamed"
+        self.project.save()
+        self.project.refresh_from_db()
+        self.assertEqual(self.project.created_at, created_at)
 
 
 class ProjectPolicyConfigModelTestCase(TestCase):

@@ -1,3 +1,4 @@
+from datetime import datetime
 from typing import TYPE_CHECKING, Protocol, override
 
 from django.conf import settings
@@ -25,6 +26,8 @@ class Project(models.Model):
     owner: models.ForeignKey = models.ForeignKey(
         settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="projects"
     )
+    # Set once when the project is created, so the menu can show and sort by it
+    created_at: datetime = models.DateTimeField(auto_now_add=True)
 
     if TYPE_CHECKING:
         id: int = ...

@@ -1,0 +1,63 @@
+{% extends 'base.html' %}
+
+{% block content %}
+  <h1>New project</h1>
+  <p>Upload the cohort for a new project. Nothing is imported unless every student in the files is valid.</p>
+
+  {% if problems %}
+    <div class="alert alert-danger">
+      <strong>{{ problems|length }} problem{{ problems|length|pluralize }} found. Nothing was imported.</strong>
+      Correct the files, then choose them again below.
+    </div>
+    <table class="table table-sm table-bordered">
+      <thead class="table-light">
+        <tr>
+          {% if show_file_column %}<th>File</th>{% endif %}
+          <th>Line</th>
+          <th>Column</th>
+          <th>Problem</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for problem in problems %}
+          <tr>
+            {% if show_file_column %}<td class="text-nowrap">{{ problem.file|default_if_none:"" }}</td>{% endif %}
+            <td>{{ problem.line_number|default_if_none:"" }}</td>
+            <td>{{ problem.column|default_if_none:"" }}</td>
+            <td>{{ problem.message }}</td>
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  {% endif %}
+
+  <div class="row">
+    <div class="col-lg-7">
+      <form method="post" enctype="multipart/form-data">
+        {% csrf_token %}
+        {% include 'partials/form.html' %}
+        <button type="submit" class="btn btn-primary">Create project</button>
+        <a class="btn btn-secondary" href="{% url 'dashboard' %}">Cancel</a>
+      </form>
+    </div>
+
+    <div class="col-lg-5 mt-4 mt-lg-0">
+      <div class="card">
+        <div class="card-header">What the files need</div>
+        <div class="card-body small">
+          <p class="mb-1"><strong>Student file</strong></p>
+          <ul>
+            <li>Required columns: <code>first_name</code>, <code>last_name</code> and <code>email</code>.</li>
+            <li>Optional columns: <code>gender</code>, <code>ethnicity</code>, <code>c-score</code>, <code>ambition</code> and <code>schedule</code>. A blank value means "not provided".</li>
+            <li>Any other columns are ignored.</li>
+          </ul>
+          <p class="mb-1"><strong>Marks file</strong></p>
+          <ul class="mb-0">
+            <li>Required columns: <code>email</code> and <code>c-score</code> (a whole number from 0 to 100).</li>
+            <li>Students are matched by email. Every student in the student file needs a mark; students who are only in the marks file are not imported.</li>
+          </ul>
+        </div>
+      </div>
+    </div>
+  </div>
+{% endblock %}

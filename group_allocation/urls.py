@@ -10,6 +10,7 @@ urlpatterns = [
     path("log_in/", views.log_in, name="log_in"),
     path("log_out/", views.log_out, name="log_out"),
     path("dashboard/", views.dashboard, name="dashboard"),
+    path("dashboard/new/", views.project_create, name="project_create"),
     path(
         "dashboard/<int:project_id>/policies/",
         policy_views.define_policies,

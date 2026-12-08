@@ -80,6 +80,16 @@ class WriteAllocationCsvTest(CsvExportTestCase):
         names = [row[:2] for row in exported_rows(self.project)[1:]]
         self.assertEqual(names, [["Zoë", "Ŝtraße"], ["美咲", "山田"]])
 
+    def test_ends_every_row_with_crlf(self):
+        self.add_student("Ada", "Lovelace", self.add_team("Team 1"))
+        output = io.StringIO(newline="")
+        write_allocation_csv(self.project, output)
+        self.assertEqual(
+            output.getvalue(),
+            "first_name,last_name,email,team\r\n"
+            "Ada,Lovelace,ada.lovelace@example.org,Team 1\r\n",
+        )
+
     def test_writes_to_http_response(self):
         self.add_student("Ada", "Lovelace", self.add_team("Team 1"))
         response = HttpResponse(content_type="text/csv; charset=utf-8")
@@ -200,6 +210,8 @@ class ReproduceSampleAllocationTest(TestCase):
                 )
             project.students.filter(email=row["email"]).update(team=teams[row["team"]])
 
-        output = io.StringIO(newline="")
+        output = io.StringIO()
         write_allocation_csv(project, output)
-        self.assertEqual(output.getvalue(), expected + "\r\n")
+        # Compare line by line, as the sample's line endings depend on how it was
+        # saved and checked out; the export's own line endings are tested above
+        self.assertEqual(output.getvalue().splitlines(), expected.splitlines())
