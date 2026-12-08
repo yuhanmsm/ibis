@@ -14,6 +14,9 @@ class StudentData:
     :param ethnicity: 1: Asian, or Asian British, 2: Black, Black British,
     Caribbean, or African, 3 : Mixed, or multiple ethic groups, 4: White,
     5: Other ethnic group (e.g. Arab), or 0 (not provided).
+    :param ambition: 1: Exceed workload, 2: Meet workload, 3: Reduce workload,
+    or 0 (not provided).
+    :param schedule: 1: Yes, 2: No, or 0 (not provided)
     """
 
     first_name: str

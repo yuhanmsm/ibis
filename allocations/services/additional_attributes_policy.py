@@ -13,7 +13,7 @@ class AdditionalAttributesPolicy(AllocationPolicy):
     SUPPORTED_ATTRIBUTES: ClassVar[tuple[str, ...]] = ("ambition", "schedule")
 
     def __init__(
-        self, attribute: str, priority: int = 10, hard_condition=False
+        self, attribute: str, priority: int = 10, hard_condition: bool = False
     ):
         if attribute not in self.SUPPORTED_ATTRIBUTES:
             raise ValueError(
@@ -25,13 +25,10 @@ class AdditionalAttributesPolicy(AllocationPolicy):
 
     @override
     def _evaluate_team(self, team: TeamData) -> PolicyEvaluation:
-        if team is None or len(team.members) == 0:
-            return PolicyEvaluation(1.0, [])
-
         values = [
-            getattr(member, self.attribute)
+            value
             for member in team.members
-            if getattr(member, self.attribute) is not None
+            if (value := getattr(member, self.attribute)) not in (None, 0)
         ]
 
         if len(values) < 2:
@@ -60,7 +57,7 @@ class AdditionalAttributesPolicy(AllocationPolicy):
             if (result := self._evaluate_team(team)) is not None
         ]
         if not results:
-            return PolicyEvaluation(1.0)
+            return PolicyEvaluation(1.0, [])
         score = sum(evaluation.score for evaluation in results) / len(results)
         violations = [
             violation
