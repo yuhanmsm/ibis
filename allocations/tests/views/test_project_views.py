@@ -9,7 +9,7 @@ from django.urls import reverse
 from django.utils import timezone
 from django.utils.html import escape
 
-from allocations.models import Project, Student, Team
+from allocations.models import Project, ProjectPolicyConfig, Student, Team
 from allocations.tests.helpers import (
     PASSWORD,
     create_user,
@@ -167,6 +167,14 @@ class DashboardViewTestCase(TestCase):
         response = self.get_dashboard()
         for project in (first, second):
             url = reverse("policies", kwargs={"project_id": project.id})
+            self.assertContains(response, f'href="{url}"')
+
+    def test_links_to_each_projects_delete_page(self):
+        first = self.add_project("First")
+        second = self.add_project("Second")
+        response = self.get_dashboard()
+        for project in (first, second):
+            url = reverse("project_delete", kwargs={"project_id": project.id})
             self.assertContains(response, f'href="{url}"')
 
     def test_links_to_export_only_for_fully_allocated_projects(self):
@@ -444,3 +452,98 @@ class ProjectExportViewTestCase(TestCase):
             messages_in(response),
             ["SEG 2026 can't be exported yet: every student must be in a team."],
         )
+
+
+class ProjectDeleteViewTestCase(TestCase):
+    """Tests of the view that deletes one of the user's projects."""
+
+    def setUp(self):
+        self.user = create_user()
+        self.project = self.add_project("SEG 2026", self.user, students=2)
+        self.url = reverse("project_delete", kwargs={"project_id": self.project.id})
+
+    def add_project(self, name, owner, students):
+        # Create a project with a team, its policies and the given number of students
+        project = Project.objects.create(name=name, owner=owner)
+        team = Team.objects.create(project=project, name="Team 1")
+        ProjectPolicyConfig.objects.create(project=project)
+        for number in range(students):
+            Student.objects.create(
+                project=project,
+                team=team,
+                first_name="Student",
+                last_name=str(number),
+                email=f"student{number}@example.org",
+            )
+        return project
+
+    def project_exists(self, project):
+        return Project.objects.filter(id=project.id).exists()
+
+    def test_project_delete_url(self):
+        self.assertEqual(self.url, f"/dashboard/{self.project.id}/delete/")
+
+    def test_delete_requires_log_in(self):
+        response = self.client.get(self.url)
+        self.assertRedirects(response, log_in_url_for(self.url))
+
+    def test_get_asks_for_confirmation(self):
+        self.client.force_login(self.user)
+        response = self.client.get(self.url)
+        self.assertEqual(response.status_code, 200)
+        self.assertTemplateUsed(response, "project_confirm_delete.html")
+        self.assertEqual(response.context["project"], self.project)
+        self.assertContains(response, "delete SEG 2026?")
+        self.assertContains(response, "Its 2 students, and any teams and policies")
+
+    def test_confirmation_counts_a_single_student(self):
+        self.project.students.first().delete()
+        self.client.force_login(self.user)
+        response = self.client.get(self.url)
+        self.assertContains(response, "Its 1 student, and any teams and policies")
+
+    def test_get_does_not_delete_project(self):
+        self.client.force_login(self.user)
+        self.client.get(self.url)
+        self.assertTrue(self.project_exists(self.project))
+
+    def test_confirmation_page_posts_to_delete_url_and_can_be_cancelled(self):
+        self.client.force_login(self.user)
+        response = self.client.get(self.url)
+        self.assertContains(response, f'<form method="post" action="{self.url}">')
+        self.assertContains(response, f'href="{reverse("dashboard")}"')
+
+    def test_post_deletes_project(self):
+        self.client.force_login(self.user)
+        response = self.client.post(self.url, follow=True)
+        self.assertRedirects(response, reverse("dashboard"))
+        self.assertIn("SEG 2026 has been deleted.", messages_in(response))
+        self.assertFalse(self.project_exists(self.project))
+
+    def test_post_deletes_projects_students_teams_and_policies(self):
+        self.client.force_login(self.user)
+        self.client.post(self.url)
+        self.assertFalse(Student.objects.filter(project_id=self.project.id).exists())
+        self.assertFalse(Team.objects.filter(project_id=self.project.id).exists())
+        self.assertFalse(
+            ProjectPolicyConfig.objects.filter(project_id=self.project.id).exists()
+        )
+
+    def test_post_only_deletes_one_project(self):
+        other = self.add_project("Other", self.user, students=3)
+        self.client.force_login(self.user)
+        self.client.post(self.url)
+        self.assertTrue(self.project_exists(other))
+        self.assertEqual(other.students.count(), 3)
+        self.assertEqual(other.teams.count(), 1)
+
+    def test_other_users_project_is_not_found_or_deleted(self):
+        self.client.force_login(create_user("janedoe"))
+        self.assertEqual(self.client.get(self.url).status_code, 404)
+        self.assertEqual(self.client.post(self.url).status_code, 404)
+        self.assertTrue(self.project_exists(self.project))
+
+    def test_missing_project_is_not_found(self):
+        self.client.force_login(self.user)
+        url = reverse("project_delete", kwargs={"project_id": self.project.id + 1})
+        self.assertEqual(self.client.post(url).status_code, 404)
