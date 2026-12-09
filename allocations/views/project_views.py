@@ -1,5 +1,6 @@
 """Views for a user's projects: the menu of projects, creating a project
-from uploaded CSV files, and exporting its allocation as a CSV file."""
+from uploaded CSV files, exporting its allocation as a CSV file, and
+deleting it."""
 
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
@@ -93,6 +94,24 @@ def project_export(request, project_id):
     )
     write_allocation_csv(project, response)
     return response
+
+
+@login_required
+def project_delete(request, project_id):
+    """Ask for confirmation, then delete one of the user's projects.
+
+    Deleting a project also deletes its students, teams and policies.
+    """
+    project = get_object_or_404(Project, id=project_id, owner=request.user)
+    if request.method == "POST":
+        project.delete()
+        messages.success(request, f"{project.name} has been deleted.")
+        return redirect("dashboard")
+    return render(
+        request,
+        "project_confirm_delete.html",
+        {"project": project, "student_count": project.students.count()},
+    )
 
 
 def _save_project(form, owner, cohort: CohortImport) -> Project:

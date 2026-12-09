@@ -1,0 +1,12 @@
+{% extends 'base.html' %}
+
+{% block content %}
+  <h1>Delete project</h1>
+  <p>Are you sure you want to delete {{ project.name }}?</p>
+  <p>Its {{ student_count }} student{{ student_count|pluralize }}, and any teams and policies, will be deleted too. This cannot be undone.</p>
+  <form method="post" action="{% url 'project_delete' project.id %}">
+    {% csrf_token %}
+    <button type="submit" class="btn btn-danger">Delete</button>
+    <a class="btn btn-secondary" href="{% url 'dashboard' %}">Cancel</a>
+  </form>
+{% endblock %}
