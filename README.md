@@ -7,7 +7,7 @@ The members of the team are:
 - Yuhan Masum
 - Vanshika Singh
 - René Timantsev
-- Lara Ucungan
+- Zeynep Lara Ucungan
 
 ## Deployment
 
