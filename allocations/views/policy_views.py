@@ -18,8 +18,10 @@ def define_policies(request: HttpRequest, project_id: int):
         if form.is_valid():
             form.save()
             messages.success(request, "Allocation policy configurations saved.")
-            # TODO: merge by replacing this with the allocation generator page
-            return redirect("dashboard")
+            return redirect(
+                "project_detail",
+                project_id = project_id,
+            )
     else:
         form = PolicyForm(instance=config)
 
