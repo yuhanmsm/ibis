@@ -9,6 +9,26 @@ from allocations.services.policies import (
 
 
 class AttainmentPolicy(AllocationPolicy):
+    """Teams should contain students with similar prior marks (c-scores).
+
+    A team's spread is its highest c-score minus its lowest. A spread above
+    max_spread is one violation. Students with no c-score (None) are ignored,
+    and a team with fewer than two scored students has no spread to measure,
+    so it is not evaluated and scores 1.0.
+
+    The score is graded, not pass/fail: a evaluated team scores 1 - spread/100,
+    so a tighter team scores higher even when it is within max_spread. C-scores
+    run from 0 to 100, so the score stays between 0 and 1. The policy score is
+    the average of the team scores over all teams, with unevaluated teams counted
+    as 1.0, and 1.0 if there are no teams.
+
+    :param max_spread: The largest allowed gap between the highest and lowest
+    c-score in a team, in c-score points (0 to 100)
+    :param priority: The priority that this policy should have
+    :param hard_condition: Whether the policy must be satisfied fully
+    :raises ValueError: If max_spread is not between 0 and 100
+    """
+
     def __init__(self, max_spread: int, priority: int = 50, hard_condition: bool = False):
         if not 0 <= max_spread <= 100:
             raise ValueError("max_spread must be between 0 and 100.")
@@ -17,6 +37,7 @@ class AttainmentPolicy(AllocationPolicy):
 
     @override
     def _evaluate_team(self, team: TeamData) -> PolicyEvaluation:
+        """Evaluate the c-score spread of one team."""
         scores = [
             student.c_score for student in team.members if student.c_score is not None
         ]
@@ -42,6 +63,7 @@ class AttainmentPolicy(AllocationPolicy):
 
     @override
     def evaluate_teams(self, teams: list[TeamData]) -> PolicyEvaluation:
+        """Average the team scores, counting teams that are not evaluated as 1.0."""
         if not teams:
             return PolicyEvaluation(1)
 

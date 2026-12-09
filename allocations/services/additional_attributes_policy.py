@@ -10,6 +10,19 @@ from allocations.services.policies import (
 
 
 class AdditionalAttributesPolicy(AllocationPolicy):
+    """Members of a team should share the same value of one fixed attribute.
+
+    Missing values (None or 0, the CSV code for "not provided") are ignored.
+    A team with fewer than two valued members cannot be compared, so it is
+    not evaluated. An evaluated team scores the share of its valued members who
+    hold the most common value, so 3 matching out of 4 scores 0.75.
+
+    :param attribute: The student attribute to match on, one of
+    SUPPORTED_ATTRIBUTES
+    :param priority: The priority that this policy should have
+    :param hard_condition: Whether the policy must be satisfied fully
+    :raises ValueError: If the attribute is not supported
+    """
     SUPPORTED_ATTRIBUTES: ClassVar[tuple[str, ...]] = ("ambition", "schedule")
 
     def __init__(
@@ -25,6 +38,8 @@ class AdditionalAttributesPolicy(AllocationPolicy):
 
     @override
     def _evaluate_team(self, team: TeamData) -> PolicyEvaluation:
+        """Evaluate one team for how similar the members' attributes are,
+        or return None if it cannot be evaluated."""
         values = [
             value
             for member in team.members
@@ -51,6 +66,7 @@ class AdditionalAttributesPolicy(AllocationPolicy):
 
     @override
     def evaluate_teams(self, teams: list[TeamData]) -> PolicyEvaluation:
+        """Average the evaluated teams' scores, ignoring unevaluated teams."""
         results = [
             result
             for team in teams
