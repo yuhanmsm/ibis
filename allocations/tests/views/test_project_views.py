@@ -360,6 +360,7 @@ class ProjectExportViewTestCase(TestCase):
         self.user = create_user()
         self.project = Project.objects.create(name="SEG 2026", owner=self.user)
         self.url = reverse("project_export", kwargs={"project_id": self.project.id})
+        self.project_url = reverse("project_detail", kwargs={"project_id": self.project.id})
         self.team_1 = Team.objects.create(project=self.project, name="Team 1")
         self.team_2 = Team.objects.create(project=self.project, name="Team 2")
         self.ada = self.add_student("Ada", "Lovelace", self.team_2)
@@ -384,6 +385,25 @@ class ProjectExportViewTestCase(TestCase):
     def test_export_requires_log_in(self):
         response = self.client.get(self.url)
         self.assertRedirects(response, log_in_url_for(self.url))
+
+    def test_project_page_links_to_export_when_every_student_is_in_a_team(self):
+        self.client.force_login(self.user)
+        response = self.client.get(self.project_url)
+        self.assertTrue(response.context["can_export"])
+        self.assertContains(response, f'href="{self.url}"')
+
+    def test_project_page_hides_export_when_a_student_is_outside_the_teams(self):
+        self.add_student("Alan", "Turing", None)
+        self.client.force_login(self.user)
+        response = self.client.get(self.project_url)
+        self.assertFalse(response.context["can_export"])
+        self.assertNotContains(response, f'href="{self.url}"')
+
+    def test_project_page_hides_export_before_any_allocation(self):
+        self.project.teams.all().delete()
+        self.client.force_login(self.user)
+        response = self.client.get(self.project_url)
+        self.assertNotContains(response, f'href="{self.url}"')
 
     def test_downloads_csv_file(self):
         response = self.get_export()
@@ -431,7 +451,7 @@ class ProjectExportViewTestCase(TestCase):
     def test_project_without_teams_is_refused(self):
         self.project.teams.all().delete()
         response = self.get_export(follow=True)
-        self.assertRedirects(response, reverse("dashboard"))
+        self.assertRedirects(response, self.project_url)
         self.assertEqual(
             messages_in(response),
             ["SEG 2026 can't be exported yet: every student must be in a team."],
@@ -442,12 +462,12 @@ class ProjectExportViewTestCase(TestCase):
         self.project.students.all().delete()
         self.project.teams.all().delete()
         response = self.get_export(follow=True)
-        self.assertRedirects(response, reverse("dashboard"))
+        self.assertRedirects(response, self.project_url)
 
     def test_project_with_a_student_outside_the_teams_is_refused(self):
         self.add_student("Alan", "Turing", None)
         response = self.get_export(follow=True)
-        self.assertRedirects(response, reverse("dashboard"))
+        self.assertRedirects(response, self.project_url)
         self.assertEqual(
             messages_in(response),
             ["SEG 2026 can't be exported yet: every student must be in a team."],
@@ -494,13 +514,13 @@ class ProjectDeleteViewTestCase(TestCase):
         self.assertTemplateUsed(response, "project_confirm_delete.html")
         self.assertEqual(response.context["project"], self.project)
         self.assertContains(response, "delete SEG 2026?")
-        self.assertContains(response, "Its 2 students, and any teams and policies")
+        self.assertContains(response, "The project's 2 students, and any teams and policies")
 
     def test_confirmation_counts_a_single_student(self):
         self.project.students.first().delete()
         self.client.force_login(self.user)
         response = self.client.get(self.url)
-        self.assertContains(response, "Its 1 student, and any teams and policies")
+        self.assertContains(response, "The project's 1 student, and any teams and policies")
 
     def test_get_does_not_delete_project(self):
         self.client.force_login(self.user)

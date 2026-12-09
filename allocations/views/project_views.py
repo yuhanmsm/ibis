@@ -75,7 +75,7 @@ def project_export(request, project_id):
 
     The file lists every student with their team, as in the sample output. A
     project can only be exported once every student is in a team; otherwise
-    the user is sent back to the dashboard with an error.
+    the user is sent back to the project's page with an error.
     """
     project = get_object_or_404(Project, id=project_id, owner=request.user)
     if not _is_fully_allocated(project):
@@ -83,7 +83,7 @@ def project_export(request, project_id):
             request,
             f"{project.name} can't be exported yet: every student must be in a team.",
         )
-        return redirect("dashboard")
+        return redirect("project_detail", project_id=project.id)
     response = HttpResponse(
         content_type="text/csv; charset=utf-8",
         headers={
@@ -137,6 +137,8 @@ def project_detail(request, project_id):
         "students": students,
         "runs": runs,
         "can_generate": students.exists(),
+        # Same rule as the export itself, so the button never leads to a refusal
+        "can_export": _is_fully_allocated(project),
     }
 
     return render(
@@ -173,4 +175,4 @@ def _is_fully_allocated(project: Project) -> bool:
 def _export_file_name(project: Project) -> str:
     # Name the file after the project, or after its id if the name has no letters or digits
     name = slugify(project.name) or f"project-{project.id}"
-    return f"{name}-allocation.csv"
+    return f"{name}-allocation.csv”
