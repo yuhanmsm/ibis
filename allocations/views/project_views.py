@@ -175,4 +175,4 @@ def _is_fully_allocated(project: Project) -> bool:
 def _export_file_name(project: Project) -> str:
     # Name the file after the project, or after its id if the name has no letters or digits
     name = slugify(project.name) or f"project-{project.id}"
-    return f"{name}-allocation.csv”
+    return f"{name}-allocation.csv"
