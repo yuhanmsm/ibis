@@ -27,17 +27,25 @@
             <td class="text-nowrap">{{ project.created_at|date:"j M Y" }}</td>
             <td class="text-end">{{ project.student_count }}</td>
             <td>
-              {% if project.team_count %}
+              {% if project.team_count and not project.unassigned_count %}
                 Allocated
+              {% elif project.team_count %}
+                <span class="text-danger">Incomplete allocation</span>
               {% else %}
                 <span class="text-body-secondary">Not allocated yet</span>
               {% endif %}
             </td>
             <td class="text-end text-nowrap">
               <a class="btn btn-sm btn-outline-secondary" href="{% url 'policies' project.id %}">Policies</a>
-              {% if project.team_count %}
+              <form method="post" action="{% url 'generate_allocation' project.id %}" class="d-inline">
+                {% csrf_token %}
+                <button type="submit" class="btn btn-sm btn-primary">Generate</button>
+              </form>
+              {# Matches the export, which needs every student to be in a team #}
+              {% if project.team_count and not project.unassigned_count %}
                 <a class="btn btn-sm btn-outline-secondary" href="{% url 'project_export' project.id %}">Export CSV</a>
               {% endif %}
+              <a class="btn btn-sm btn-outline-danger" href="{% url 'project_delete' project.id %}">Delete</a>
             </td>
           </tr>
         {% endfor %}
