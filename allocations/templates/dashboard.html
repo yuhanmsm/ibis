@@ -23,7 +23,11 @@
       <tbody>
         {% for project in projects %}
           <tr>
-            <td>{{ project.name }}</td>
+            <td>
+              <a href="{% url 'project_detail' project.id %}">
+                {{ project.name }}
+              </a>
+            </td>
             <td class="text-nowrap">{{ project.created_at|date:"j M Y" }}</td>
             <td class="text-end">{{ project.student_count }}</td>
             <td>

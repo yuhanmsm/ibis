@@ -30,5 +30,8 @@ def generate_allocation_view(request, project_id):
         messages.warning(request, f"{project.name}: {run.message}")
     else:
         messages.error(request, f"{project.name}: {run.message}")
-    # TODO: redirect to the run's results page once it exists
-    return redirect("dashboard")
+    return redirect(
+    "run_detail",
+    project_id=project.id,
+    run_id=run.id,
+    )

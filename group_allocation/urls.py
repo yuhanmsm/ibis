@@ -3,6 +3,8 @@ from django.urls import path
 
 from allocations import views
 from allocations.views import policy_views
+from allocations.views.run_views import run_detail
+from allocations.views.project_views import project_detail
 
 urlpatterns = [
     path("admin/", admin.site.urls),
@@ -20,6 +22,16 @@ urlpatterns = [
         "dashboard/<int:project_id>/generate/",
         views.generate_allocation_view,
         name="generate_allocation",
+    ),
+    path(
+    "dashboard/<int:project_id>/",
+    project_detail,
+    name="project_detail",
+    ),
+    path(
+    "dashboard/<int:project_id>/runs/<int:run_id>/",
+    run_detail,
+    name="run_detail",
     ),
     path(
         "dashboard/<int:project_id>/export/",

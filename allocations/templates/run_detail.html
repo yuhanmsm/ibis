@@ -1,0 +1,229 @@
+{% extends "base.html" %}
+
+{% block content %}
+
+{% include "partials/project_header.html" %}
+
+<div class="container">
+
+    <h3 class="mb-3">Allocation results</h3>
+
+
+    <!-- STATUS BANNER -->
+
+    {% if banner_type == "success" %}
+
+        <div class="alert alert-success">
+            <h5>Allocation successful!</h5>
+            {{ run.message }}
+        </div>
+
+    {% elif banner_type == "warning" %}
+
+        <div class="alert alert-warning">
+            <h5>Allocation completed with warnings</h5>
+            {{ run.message }}
+
+            <p class="mb-0">
+                Some soft preferences were not satisfied.
+            </p>
+        </div>
+
+    {% else %}
+
+        <div class="alert alert-danger">
+            <h5>Allocation unsuccessful</h5>
+            {{ run.message }}
+        </div>
+
+    {% endif %}
+
+
+    <!-- RUN INFORMATION -->
+
+    <div class="card mb-4">
+
+        <div class="card-body">
+
+            <h5>Run information</h5>
+
+            <p>
+                <strong>Status:</strong>
+                {{ run.get_status_display }}
+            </p>
+
+            <p>
+                <strong>Date:</strong>
+                {{ run.created_at|date:"d M Y, H:i" }}
+            </p>
+
+            <p>
+                <strong>Time taken:</strong>
+                {{ run.time_taken|floatformat:2 }} seconds
+            </p>
+
+            <p>
+                <strong>Soft score:</strong>
+                {{ run.soft_score|default_if_none:"—" }}
+            </p>
+
+        </div>
+
+    </div>
+
+
+    <!-- POLICY RESULTS -->
+
+    <h4 class="mb-3">Policy results</h4>
+
+    <div class="table-responsive">
+
+        <table class="table table-striped table-bordered">
+
+            <thead>
+                <tr>
+                    <th>Policy</th>
+                    <th>Hard / Soft</th>
+                    <th>Priority</th>
+                    <th>Score</th>
+                    <th>Violations</th>
+                    <th>Violation messages</th>
+                </tr>
+            </thead>
+
+            <tbody>
+
+                {% for outcome in outcomes %}
+
+                    <tr>
+
+                        <td>{{ outcome.name }}</td>
+
+                        <td>
+
+                            {% if outcome.hard %}
+
+                                <span class="badge text-bg-danger">
+                                    Hard
+                                </span>
+
+                            {% else %}
+
+                                <span class="badge text-bg-info">
+                                    Soft
+                                </span>
+
+                            {% endif %}
+
+                        </td>
+
+                        <td>{{ outcome.priority }}</td>
+
+                        <td>{{ outcome.score }}</td>
+
+                        <td>
+                            {{ outcome.violations|length }}
+                        </td>
+
+                        <td>
+
+                            {% for violation in outcome.violations %}
+
+                                <p class="mb-1">
+                                    {{ violation }}
+                                </p>
+
+                            {% empty %}
+
+                                —
+
+                            {% endfor %}
+
+                        </td>
+
+                    </tr>
+
+                {% empty %}
+
+                    <tr>
+                        <td colspan="6">
+                            No policy outcomes available.
+                        </td>
+                    </tr>
+
+                {% endfor %}
+
+            </tbody>
+
+        </table>
+
+    </div>
+
+
+    <!-- GENERATED TEAMS -->
+
+    {% if run.is_success %}
+
+        <h4 class="mt-4 mb-3">Generated teams</h4>
+
+        {% for team in teams %}
+
+            <div class="card mb-3">
+
+                <div class="card-header">
+                    <strong>{{ team.name }}</strong>
+                </div>
+
+                <div class="card-body">
+
+                    <table class="table table-sm mb-0">
+
+                        <thead>
+                            <tr>
+                                <th>Student email</th>
+                            </tr>
+                        </thead>
+
+                        <tbody>
+
+                            {% for email in team.members %}
+
+                                <tr>
+                                    <td>{{ email }}</td>
+                                </tr>
+
+                            {% empty %}
+
+                                <tr>
+                                    <td>No members recorded.</td>
+                                </tr>
+
+                            {% endfor %}
+
+                        </tbody>
+
+                    </table>
+
+                </div>
+
+            </div>
+
+        {% empty %}
+
+            <p>No team snapshots are available.</p>
+
+        {% endfor %}
+
+    {% endif %}
+
+
+    <!-- BACK TO PROJECT -->
+
+    <a href="{% url 'project_detail' project.id %}"
+       class="btn btn-outline-secondary mt-3">
+        Back to project
+    </a>
+
+</div>
+
+{% endblock %}

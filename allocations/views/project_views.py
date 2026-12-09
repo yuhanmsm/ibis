@@ -114,6 +114,38 @@ def project_delete(request, project_id):
     )
 
 
+@login_required
+def project_detail(request, project_id):
+    """Show the students and allocation history of one project."""
+
+    project = get_object_or_404(
+        Project,
+        id=project_id,
+        owner=request.user,
+    )
+
+    students = project.students.all().order_by(
+        "last_name",
+        "first_name",
+    )
+
+    # AllocationRun has related_name="runs" on Project.
+    runs = project.runs.all()
+
+    context = {
+        "project": project,
+        "students": students,
+        "runs": runs,
+        "can_generate": students.exists(),
+    }
+
+    return render(
+        request,
+        "project_detail.html",
+        context,
+    )
+
+
 def _save_project(form, owner, cohort: CohortImport) -> Project:
     # Save the project and its students together, so neither exists without the other
     with transaction.atomic():

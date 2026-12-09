@@ -51,7 +51,14 @@ class GenerateAllocationViewTestCase(TestCase):
     def test_successful_generation_saves_run_and_teams(self):
         self.add_students(20)
         response = self.post()
-        self.assertRedirects(response, reverse("dashboard"))
+        run = AllocationRun.objects.get(project=self.project)
+        self.assertRedirects(
+            response,
+            reverse(
+                "run_detail",
+                args=[self.project.id, run.id],
+            ),
+        )
         self.assertEqual(self.project.runs.count(), 1)
         self.assertTrue(self.project.runs.first().is_success)
         self.assertFalse(self.project.students.filter(team=None).exists())

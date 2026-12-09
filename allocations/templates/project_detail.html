@@ -1,0 +1,177 @@
+{% extends "base.html" %}
+
+{% block content %}
+
+{% include "partials/project_header.html" %}
+
+<div class="container">
+
+    <h3 class="mb-3">Project overview</h3>
+
+    <!-- ACTION BUTTONS -->
+
+    <div class="d-flex flex-wrap gap-2 mb-4">
+
+        <a href="{% url 'policies' project.id %}"
+           class="btn btn-outline-primary">
+            Policies
+        </a>
+
+        <a href="{% url 'project_export' project.id %}"
+           class="btn btn-outline-secondary">
+            Export
+        </a>
+
+        {% if can_generate %}
+
+            <form method="post"
+                  action="{% url 'generate_allocation' project.id %}">
+
+                {% csrf_token %}
+
+                <button type="submit" class="btn btn-primary">
+                    Generate allocation
+                </button>
+
+            </form>
+
+        {% else %}
+
+            <button class="btn btn-primary" disabled>
+                No students to allocate
+            </button>
+
+        {% endif %}
+
+    </div>
+
+
+    <!-- STUDENT TABLE -->
+
+    <h4 class="mb-3">Students ({{ students.count }})</h4>
+
+    <div class="table-responsive">
+
+        <table class="table table-striped table-bordered">
+
+            <thead>
+                <tr>
+                    <th>First name</th>
+                    <th>Last name</th>
+                    <th>Email</th>
+                    <th>Gender</th>
+                    <th>Ethnicity</th>
+                    <th>C-score</th>
+                </tr>
+            </thead>
+
+            <tbody>
+
+                {% for student in students %}
+
+                    <tr>
+                        <td>{{ student.first_name }}</td>
+                        <td>{{ student.last_name }}</td>
+                        <td>{{ student.email }}</td>
+                        <td>{{ student.gender }}</td>
+                        <td>{{ student.ethnicity }}</td>
+
+                        <td>
+
+                            {% if student.c_score == None %}
+
+                                <span class="badge text-bg-warning">
+                                    Missing
+                                </span>
+
+                            {% else %}
+
+                                {{ student.c_score }}
+
+                            {% endif %}
+
+                        </td>
+                    </tr>
+
+                {% empty %}
+
+                    <tr>
+                        <td colspan="6" class="text-muted">
+                            No students in this project.
+                        </td>
+                    </tr>
+
+                {% endfor %}
+
+            </tbody>
+
+        </table>
+
+    </div>
+
+
+    <!-- PREVIOUS RUNS -->
+
+    <h4 class="mt-5 mb-3" id="runs">
+        Previous allocation runs
+    </h4>
+
+    <div class="table-responsive">
+
+        <table class="table table-striped">
+
+            <thead>
+                <tr>
+                    <th>Date</th>
+                    <th>Status</th>
+                    <th>Soft score</th>
+                    <th>Results</th>
+                </tr>
+            </thead>
+
+            <tbody>
+
+                {% for run in runs %}
+
+                    <tr>
+
+                        <td>
+                            {{ run.created_at|date:"d M Y, H:i" }}
+                        </td>
+
+                        <td>
+                            {{ run.get_status_display }}
+                        </td>
+
+                        <td>
+                            {{ run.soft_score|default_if_none:"—" }}
+                        </td>
+
+                        <td>
+                            <a href="{% url 'run_detail' project.id run.id %}"
+                               class="btn btn-sm btn-outline-primary">
+                                View results
+                            </a>
+                        </td>
+
+                    </tr>
+
+                {% empty %}
+
+                    <tr>
+                        <td colspan="4">
+                            No allocation runs have been created yet.
+                        </td>
+                    </tr>
+
+                {% endfor %}
+
+            </tbody>
+
+        </table>
+
+    </div>
+
+</div>
+
+{% endblock %}
