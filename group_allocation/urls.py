@@ -17,6 +17,11 @@ urlpatterns = [
         name="policies",
     ),
     path(
+        "dashboard/<int:project_id>/generate/",
+        views.generate_allocation_view,
+        name="generate_allocation",
+    ),
+    path(
         "dashboard/<int:project_id>/export/",
         views.project_export,
         name="project_export",

@@ -154,7 +154,50 @@ class Team(models.Model):
         id: int = ...
         members: _StudentRelatedManager = ...
 
+class AllocationRun(models.Model):
+    """One attempt at allocating a project's students to teams.
 
+    Every attempt is kept, including ones that produced no teams, so staff can
+    compare runs. The policy settings used and the policy results are copied
+    into the run, so a run still makes sense after the policies are changed.
+    """
+
+    class Status(models.TextChoices):
+        # Values match AllocationStatus in services/allocation_generator.py
+        SUCCESS = "success", "Allocated"
+        INFEASIBLE = "infeasible", "Impossible with these settings"
+        NOT_FOUND = "not_found", "No valid allocation found in time"
+
+    project: Project = models.ForeignKey(
+        Project, on_delete=models.CASCADE, related_name="runs"
+    )
+    created_at: datetime = models.DateTimeField(auto_now_add=True)
+    status: str = models.CharField(max_length=20, choices=Status.choices)
+    # Plain-English summary of the outcome, shown to the user
+    message: str = models.TextField()
+    # Weighted soft score from 0 to 1, only for successful runs
+    soft_score: float | None = models.FloatField(null=True, blank=True)
+    time_taken: float = models.FloatField(default=0.0)
+    # The policy settings this run was generated with
+    policy_snapshot: dict = models.JSONField(default=dict, blank=True)
+    # One entry per policy: name, hard, priority, score, satisfied, violations
+    outcomes: list = models.JSONField(default=list, blank=True)
+    # The teams of a successful run: [{"name": ..., "members": [emails]}]
+    teams_snapshot: list = models.JSONField(default=list, blank=True)
+
+    if TYPE_CHECKING:
+        id: int = ...
+
+    class Meta:
+        ordering = ["-created_at", "-id"]
+
+    @property
+    def is_success(self) -> bool:
+        return self.status == self.Status.SUCCESS
+
+    @override
+    def __str__(self):
+        return f"{self.project.name} run {self.id} ({self.get_status_display()})"
 class Student(models.Model):
     project: Project = models.ForeignKey(
         Project, on_delete=models.CASCADE, related_name="students"

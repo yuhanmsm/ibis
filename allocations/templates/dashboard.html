@@ -37,6 +37,10 @@
             </td>
             <td class="text-end text-nowrap">
               <a class="btn btn-sm btn-outline-secondary" href="{% url 'policies' project.id %}">Policies</a>
+              <form method="post" action="{% url 'generate_allocation' project.id %}" class="d-inline">
+                {% csrf_token %}
+                <button type="submit" class="btn btn-sm btn-primary">Generate</button>
+              </form>
               {# Matches the export, which needs every student to be in a team #}
               {% if project.team_count and not project.unassigned_count %}
                 <a class="btn btn-sm btn-outline-secondary" href="{% url 'project_export' project.id %}">Export CSV</a>

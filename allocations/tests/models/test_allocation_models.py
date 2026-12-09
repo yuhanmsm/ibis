@@ -2,8 +2,14 @@ from django.core.exceptions import ValidationError
 from django.db import IntegrityError
 from django.test import TestCase
 from django.utils import timezone
-
-from allocations.models import Project, ProjectPolicyConfig, Student, Team, User
+from allocations.models import (
+    AllocationRun,
+    Project,
+    ProjectPolicyConfig,
+    Student,
+    Team,
+    User,
+)
 from allocations.services.additional_attributes_policy import AdditionalAttributesPolicy
 from allocations.services.attainment_policy import AttainmentPolicy
 from allocations.services.ethnicity_policy import EthnicityDiversityPolicy
@@ -192,3 +198,54 @@ class StudentAndTeamModelTestCase(TestCase):
         _ = team.delete()
         self.student.refresh_from_db()
         self.assertIsNone(self.student.team)
+        
+class AllocationRunModelTestCase(TestCase):
+    """Tests of the AllocationRun model."""
+
+    def setUp(self):
+        self.project = Project.objects.create(name="Ibis", owner=create_user())
+
+    def make_run(self, status=AllocationRun.Status.SUCCESS, **fields):
+        return AllocationRun.objects.create(
+            project=self.project, status=status, message="Done.", **fields
+        )
+
+    def test_valid_run(self):
+        run = self.make_run()
+        try:
+            run.full_clean()
+        except ValidationError:
+            self.fail("The run should be valid.")
+
+    def test_status_must_be_a_known_value(self):
+        run = self.make_run(status="nonsense")
+        with self.assertRaises(ValidationError):
+            run.full_clean()
+
+    def test_is_success(self):
+        self.assertTrue(self.make_run().is_success)
+        self.assertFalse(self.make_run(AllocationRun.Status.NOT_FOUND).is_success)
+
+    def test_snapshots_default_to_empty(self):
+        run = self.make_run()
+        self.assertEqual(run.policy_snapshot, {})
+        self.assertEqual(run.outcomes, [])
+        self.assertEqual(run.teams_snapshot, [])
+
+    def test_json_fields_round_trip(self):
+        outcomes = [{"name": "Gender", "hard": False, "priority": 80, "score": 0.9,
+                     "satisfied": False, "violations": ["Team 1 has only one Woman student."]}]
+        run = self.make_run(outcomes=outcomes, policy_snapshot={"gender_priority": 80})
+        run.refresh_from_db()
+        self.assertEqual(run.outcomes, outcomes)
+        self.assertEqual(run.policy_snapshot, {"gender_priority": 80})
+
+    def test_newest_runs_come_first(self):
+        first = self.make_run()
+        second = self.make_run()
+        self.assertEqual(list(self.project.runs.all()), [second, first])
+
+    def test_runs_are_deleted_with_their_project(self):
+        self.make_run()
+        self.project.delete()
+        self.assertEqual(AllocationRun.objects.count(), 0)
