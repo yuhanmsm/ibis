@@ -22,7 +22,7 @@ class EthnicityDiversityPolicy(AllocationPolicy):
     def __init__(self, min_categories: int = 2, priority: int = 30, hard_condition: bool = False):
         if min_categories < 2:
             raise ValueError("min_categories must be at least 2.")
-        super().__init__("Ethinicity diversity policy", priority, hard_condition)
+        super().__init__("Ethnicity diversity policy", priority, hard_condition)
         self.min_categories = min_categories
 
     @override
