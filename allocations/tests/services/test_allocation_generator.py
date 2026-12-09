@@ -2,7 +2,7 @@ import random
 
 from django.test import SimpleTestCase
 
-from allocations.services.allocation_data import TeamData
+from allocations.services.allocation_data import StudentData, TeamData
 from allocations.services.allocation_generator import (
     AllocationStatus,
     Evaluation,
@@ -149,6 +149,36 @@ class EvaluateTestCase(SimpleTestCase):
         policies = [FixedScorePolicy(0.5), FixedScorePolicy(0.7)]
         result = evaluate(self.team_of_6, policies)
         self.assertEqual([o.policy for o in result.outcomes], policies)
+
+    def test_evaluate_counts_each_hard_violation(self):
+        policy = TeamSizePolicy(
+            min_size=4,
+            max_size=5,
+            priority=100,
+            hard_condition=True
+        )
+        students_a = [
+            StudentData(
+                first_name=f"A{i}",
+                last_name="Test",
+                email=f"a{i}@test.com"
+            )
+            for i in range(3)
+        ]
+        students_b = [
+            StudentData(
+                first_name=f"B{i}",
+                last_name="Test",
+                email=f"b{i}@test.com"
+            )
+            for i in range(6)
+        ]
+        teams = [
+            TeamData("Team 1", students_a),
+            TeamData("Team 2", students_b)
+        ]
+        result = evaluate(teams, [policy])
+        self.assertEqual(result.hard_violations, 2)
 
 class IsBetterTestCase(SimpleTestCase):
     """Tests of is_better()."""

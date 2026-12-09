@@ -15,6 +15,9 @@ from allocations.services.gender_policy import GenderRepresentationPolicy
 from allocations.services.attainment_policy import AttainmentPolicy
 from allocations.services.team_size_policy import TeamSizePolicy
 from allocations.services.ethnicity_policy import EthnicityDiversityPolicy
+from allocations.services.additional_attributes_policy import (
+    AdditionalAttributesPolicy,
+)
 
 class ImprovePerformanceTests(SimpleTestCase):
     def test_improve_with_300_students(self):
@@ -59,6 +62,12 @@ class ImprovePerformanceTests(SimpleTestCase):
                 min_categories=2,
                 priority=25,
                 hard_condition=False
+            ),
+
+            AdditionalAttributesPolicy(
+                attribute="ambition",
+                priority=25,
+                hard_condition=False
             )
         ]
         # Start measuring execution time.
@@ -84,7 +93,6 @@ class ImprovePerformanceTests(SimpleTestCase):
             for team in improved_teams
             for student in team.members
         ]
-
         self.assertEqual(len(allocated_students), 300)
         self.assertEqual(len(set(allocated_students)), 300)
 
